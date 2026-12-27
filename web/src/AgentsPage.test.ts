@@ -64,3 +64,8 @@ test("an archived agent stays behind the archive button", () => {
   expect(html).toContain("Show archived agents (1)");
   expect(html).not.toContain("Finch");
 });
+
+test("members can reach their use even after the last agent is archived", () => {
+  const html = show(agentLists([{ ...agent, archived: true }], []));
+  expect(html).toMatch(/href="\/w\/ai"[^>]*>Your use of agents<\/a>/);
+});

@@ -96,10 +96,10 @@ const (
 // between returns a text that comes after "above" and before "below", as in a dictionary. An empty one stands
 // for the end of the column.
 //
-// At both ends it counts on with the first eight letters. So a column that only grows at the top, as most
-// do, never needs longer texts. There is room for 100 billion tickets on each side of the first one.
-// Everywhere else it takes the letter in the middle, and one more letter if there is none.
-// A text of more than eight letters never ends with "a", because nothing would fit before it.
+// Counting from the middle gives over 100 billion eight-letter places on each side.
+// Inside a gap it takes the middle letter when it can. Repeatedly splitting a gap can
+// grow the text without bound. Beyond eight letters it never ends in "a", so another
+// place always fits between a prefix and its extension.
 func between(above, below string) string {
 	switch {
 	case above == "" && below == "":
@@ -120,7 +120,12 @@ func between(above, below string) string {
 			high = int(below[i] - 'a')
 		}
 		if high-low > 1 {
-			return string(append(place, byte('a'+low+(high-low)/2)))
+			place = append(place, byte('a'+low+(high-low)/2))
+			// A wide gap can differ before the eighth letter. The database needs at least eight.
+			for len(place) < len(middle) {
+				place = append(place, 'a')
+			}
+			return string(place)
 		}
 		place = append(place, byte('a'+low))
 		limited = limited && low == high
@@ -129,13 +134,18 @@ func between(above, below string) string {
 
 // count goes one step up or down from the first eight letters, as if they were a number.
 func count(place string, step int) string {
-	digits := []byte(place[:len(middle)])
+	// Leave the smallest prefix free so there is always room above the first ticket.
+	prefix := place[:len(middle)]
+	if step < 0 && prefix <= "aaaaaaab" {
+		return between("aaaaaaaa", place)
+	}
+	digits := []byte(prefix)
 	for i := len(digits) - 1; i >= 0; i-- {
 		next := int(digits[i]-'a') + step
 		digits[i] = byte('a' + (next+letters)%letters)
 		if next >= 0 && next < letters {
-			break
+			return string(digits)
 		}
 	}
-	return string(digits)
+	return place + "n" // past zzzzzzzz
 }

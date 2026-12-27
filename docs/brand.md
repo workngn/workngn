@@ -16,7 +16,7 @@ Write the name "Workngn": one word, with only the first letter as a capital. The
 
 **You can follow every piece of work from the first message to the result, and nothing counts as done until a person says so.**
 
-Until agents work with real coding tools, we say so wherever we mention them. What doesn't work yet is always marked as planned.
+Agents work with Claude Code on a Mac so far, and we say so wherever we mention them. What doesn't work yet is always marked as planned.
 
 **Never say "your data never leaves your server".** Agents and AI help send text to the AI company that the team chose, unless its model runs locally.
 

@@ -17,6 +17,7 @@ async function workingRun(open: Open, laptop: Runner, largeReview = false) {
   await createAgent(ana, "Claude");
   await letUseWorkspace(ana, "Claude");
   await startProject(ana);
+  await laptop.connectClaude();
   expect(
     await laptop.command(
       "allow",

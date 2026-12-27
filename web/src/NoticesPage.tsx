@@ -1,18 +1,17 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Buttons, Card, Note } from "./design";
 import { followFocus } from "./focus";
 import { localFormat } from "./localTime";
 import {
   askForPermission,
-  isPaused,
   morningAfter,
   type NoticeChoice,
   type Permission,
   permissionNow,
   type SetNotices,
 } from "./notices";
+import { usePaused } from "./PauseLink";
 import { useSaveChoice } from "./SaveFeedback";
-import { SideLink } from "./SideLink";
 import { useReturn } from "./useReturn";
 import { WorkspaceTitle } from "./WorkspaceTitle";
 import "./notices.css";
@@ -115,25 +114,6 @@ const pauses = [
   { name: "4 hours", end: minutes(240) },
   { name: "Until tomorrow, 8:00", end: () => morningAfter(new Date()) },
 ];
-
-function usePaused(choice: NoticeChoice) {
-  const [, setNow] = useState(Date.now);
-  useReturn(() => setNow(Date.now()));
-  useEffect(() => {
-    if (!choice.pausedUntil) return;
-    const left = Date.parse(choice.pausedUntil) - Date.now();
-    if (left <= 0) return;
-    const timer = setTimeout(() => setNow(Date.now()), left + 100);
-    return () => clearTimeout(timer);
-  }, [choice.pausedUntil]);
-  return !choice.off && isPaused(choice, Date.now());
-}
-
-export function PauseLink(props: { base: string; choice: NoticeChoice }) {
-  return usePaused(props.choice) ? (
-    <SideLink to={`${props.base}/notifications`}>Notifications paused</SideLink>
-  ) : null;
-}
 
 export function Pause(props: Props & { choice: NoticeChoice }) {
   const { choice, send, onSaved } = props;

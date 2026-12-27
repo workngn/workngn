@@ -75,6 +75,7 @@ type outage struct {
 	mu      sync.Mutex
 	started bool // whether it was ever there. If not, Open says what is wrong
 	down    bool
+	heard   time.Time // when it answered last
 }
 
 // follow makes a pool survive a restart of its database.
@@ -93,6 +94,7 @@ func follow(config *pgxpool.Config) {
 	// still safe to take another. That replaces the pool's own check, which has no limit.
 	config.ShouldPing = func(context.Context, pgxpool.ShouldPingParams) bool { return false }
 	config.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
+		began := time.Now()
 		limited, cancel := context.WithTimeout(ctx, PingLimit)
 		defer cancel()
 		err := conn.Ping(limited)
@@ -103,6 +105,7 @@ func follow(config *pgxpool.Config) {
 		case ctx.Err() != nil:
 			return false, ctx.Err()
 		case limited.Err() != nil:
+			o.failed(errSilent, began)
 			return false, errSilent
 		}
 		return false, nil // the pool takes another one
@@ -122,9 +125,22 @@ func (c inLine) Err() error {
 
 type inLineKey struct{}
 
+// beganKey is for the time when somebody started to wait for a connection, or to open one.
+type beganKey struct{}
+
+func begin(ctx context.Context) context.Context {
+	return context.WithValue(ctx, beganKey{}, time.Now())
+}
+
+func began(ctx context.Context) time.Time {
+	at, _ := ctx.Value(beganKey{}).(time.Time)
+	return at
+}
+
 // TraceAcquireStart limits how long anybody waits for a connection. Only a few can be open at once, and a
 // dead one keeps its place for a while. Without a limit, the last ones in line would wait for minutes.
 func (o *outage) TraceAcquireStart(ctx context.Context, _ *pgxpool.Pool, _ pgxpool.TraceAcquireStartData) context.Context {
+	ctx = begin(ctx)
 	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < connectLimit {
 		return ctx
 	}
@@ -137,7 +153,7 @@ func (o *outage) TraceAcquireEnd(ctx context.Context, _ *pgxpool.Pool, data pgxp
 		cancel()
 	}
 	if errors.Is(data.Err, errSilent) {
-		o.failed(data.Err)
+		o.failed(data.Err, began(ctx))
 	}
 }
 
@@ -147,16 +163,18 @@ func (o *outage) answered() {
 	if o.down {
 		slog.Info("database available again")
 	}
-	o.started, o.down = true, false
+	o.started, o.down, o.heard = true, false, time.Now()
 }
 
-func (o *outage) failed(err error) {
+// failed is about an attempt that began at this time. One from an outage can give up only after the database is
+// back. If somebody got an answer since it began, it says nothing about now.
+func (o *outage) failed(err error, began time.Time) {
 	if errors.Is(err, context.Canceled) {
 		return // the server is stopping, or nobody waits any more
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.started && !o.down {
+	if o.started && !o.down && !o.heard.After(began) {
 		o.down = true
 		slog.Error("database unavailable", "cause", causeOf(err))
 	}
@@ -180,12 +198,12 @@ func causeOf(err error) Cause {
 }
 
 func (o *outage) TraceConnectStart(ctx context.Context, _ pgx.TraceConnectStartData) context.Context {
-	return ctx
+	return begin(ctx)
 }
 
-func (o *outage) TraceConnectEnd(_ context.Context, data pgx.TraceConnectEndData) {
+func (o *outage) TraceConnectEnd(ctx context.Context, data pgx.TraceConnectEndData) {
 	if data.Err != nil {
-		o.failed(data.Err)
+		o.failed(data.Err, began(ctx))
 	} else {
 		o.answered()
 	}

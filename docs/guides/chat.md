@@ -32,12 +32,22 @@ In "All direct messages", type parts of names in any order to find a conversatio
 ## Messages
 
 - **Formatting.** Messages understand Markdown: `**bold**`, `*italics*`, lists that start with `-` or `1.`, quotes that start with `>`, and code between backticks.
-- **Mentions.** Type `@` and choose a person. If they can see the message, they find it in their inbox.
-- **Files and pictures.** If your server allows uploads, choose "Add files", or drag them onto the message. A file may be up to 25 MB, and a message can have up to 10 files. Up to 20 files can wait to be sent, over all your workspaces on the server. Only people who can see the message can open its files.
+- **Mentions.** Type `@` and choose a person, or type the whole name. A name that can mean two people has to be chosen, and the page says so. If they can see the message, they find it in their inbox.
+- **Files and pictures.** If your server allows uploads, choose "Add files", drop files on the writing box or paste them there. If you paste text with a picture, only the text goes in. You can send up to 10 files of up to 25 MB each, even without a message body.
 - **Reactions.** Answer a message with an emoji.
 - **Links to a message.** Choose "Copy link" on a message or a reply, and paste the link anywhere. In a message of the same workspace it shows where the other one is, such as "Message in # shop". A link gives nobody access: only people who can already see the message can open it, and everyone else reads just the address.
-- **Edit and delete.** You can change or delete your own messages, unless the channel is archived or the conversation is closed. Owners of the workspace can also delete other people's messages in places that they can see. Deleting a message also deletes its files and reactions for everyone. Replies stay. You can't undo this. An edited message says so. If you changed the same message in another tab, you see both texts and choose one.
+- **Edit and delete.** You can change or delete your own messages, unless the channel is archived or the conversation is closed. Editing changes the text and keeps the files. Owners of the workspace can also delete other people's messages in places that they can see. Deleting a message also deletes its files and reactions for everyone. Replies stay. You can't undo this. An edited message says so. If you changed the same message in another tab, you see both texts and choose one.
 - **Not sent.** If the connection breaks, messages go out in order when it comes back. If the server refuses one or it waits more than 12 hours, open the place marked "Not sent" and choose "Try again".
+
+## Sending files
+
+Files start uploading when you choose them. You can see each file's progress and choose "Remove" to leave it out. If the connection breaks, keep the tab open. Workngn tries the upload once more when the server answers. If it still fails, choose "Try again" or "Remove". Your text stays. Choose "Send" when all the files are ready.
+
+After a reload, this tab remembers uploaded files. If an upload was cut off, remove it and add it again. Signing out or losing access to the channel clears the waiting files. An archived channel is read-only until someone restores it.
+
+Up to 20 unsent files can wait across your workspaces on the server. At that limit, a new upload can replace files that waited over an hour. The server checks every hour for unsent files older than a day and removes them. If a file has expired, the open tab tries to upload it again when you send. After a reload, copy your text before you discard the unsent message and add the files again.
+
+Only people who can see the message can open its files. Choose a PNG, JPEG, GIF or WebP picture to see it larger. A PDF opens in a new tab. Other files download. The contents decide how a file opens, even if its name has the wrong ending.
 
 ## Threads
 

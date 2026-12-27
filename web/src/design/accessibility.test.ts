@@ -443,6 +443,15 @@ const move = {
   onMove: nothing,
 };
 check(
+  make(parts.ChoiceMenu, {
+    label: "Copy…",
+    groups: move.groups,
+    onChoose: nothing,
+  }),
+  'aria-expanded="false"',
+  ">Copy…<",
+);
+check(
   make(parts.MoveMenu, move),
   'aria-expanded="false"',
   /Move<span[^>]*> A-1/,

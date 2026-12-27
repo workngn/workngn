@@ -135,3 +135,7 @@ export function createInvitations(
 function isInvitation(value: unknown): value is Invitation {
   return hasTexts(value, ["id", "createdBy", "expiresAt"]);
 }
+
+/** Whether nobody on another computer can open this address. */
+export const isLocal = () =>
+  typeof window !== "undefined" && opensOnlyHere(window.location.hostname);

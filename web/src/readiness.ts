@@ -35,7 +35,7 @@ export function readiness(
   locale?: string,
 ): Readiness {
   const { tools } = computer;
-  const missing = programLines(tools);
+  const missing = programLines(tools, false, "claude", runnerName(computer));
   if (!isKnown(tools))
     return { good: false, result: "", lines: missing, checked: "" };
   const online = computer.status === "online";
@@ -89,6 +89,22 @@ export const mustWait = (tools: Computer["tools"], name: CodingTool) =>
 const otherNames = ["codex", "opencode", "kimi"] as const;
 const needsAnother = "needs another program on the computer";
 
+/** OpenCode accepts only its tested version, because its sandbox depends on it. */
+export function versionNotes(tools: Computer["tools"]): string[] {
+  // The same as OldestVersion in the runner's packages.
+  const known = { claude: "2.1.358", codex: "0.180.0" };
+  return (["claude", "codex"] as const).flatMap((name) => {
+    const one = toolOn(tools, name);
+    if (one?.state !== "ready" || !/^\d+\.\d+\.\d+$/.test(one.version))
+      return [];
+    if (one.version.localeCompare(known[name], "en", { numeric: true }) <= 0)
+      return [];
+    return [
+      `${toolNames[name]} is newer than the version that Workngn knows. You don't need to do anything.`,
+    ];
+  });
+}
+
 /** Which coding tools are there that agents can't use yet. Undefined if we don't know. */
 export function otherTools(tools: Computer["tools"]): string | undefined {
   const words = otherNames.flatMap((name) => {
@@ -131,6 +147,7 @@ export function programLines(
   tools: Computer["tools"],
   onlyGit = false,
   tool: CodingTool = "claude",
+  runner = "workngn-runner",
 ): ReadinessLine[] {
   if (!isKnown(tools)) {
     const text =
@@ -138,7 +155,7 @@ export function programLines(
     return [{ text }];
   }
   if (tool !== "claude") {
-    const lines = [gitLine(tools), otherLine(tools, tool)];
+    const lines = [gitLine(tools), otherLine(tools, tool, runner)];
     return lines.filter((line) => line !== undefined);
   }
   const claude = toolOn(tools, "claude");
@@ -149,16 +166,20 @@ export function programLines(
           gitLine(tools),
           onlyGit
             ? undefined
-            : (claudeLine(claude) ?? connectLine(tools, "claude")),
+            : (claudeLine(claude) ?? connectLine(tools, "claude", runner)),
         ];
   return lines.filter((line) => line !== undefined);
 }
 
-function otherLine(tools: Tools, tool: CodingTool): ReadinessLine | undefined {
+function otherLine(
+  tools: Tools,
+  tool: CodingTool,
+  runner: string,
+): ReadinessLine | undefined {
   const name = toolNames[tool];
   switch (toolOn(tools, tool)?.state) {
     case "ready":
-      return connectLine(tools, tool);
+      return connectLine(tools, tool, runner);
     case "missing":
       return { text: `We didn't find ${name}.` };
     case "tooOld":
@@ -174,10 +195,12 @@ function otherLine(tools: Tools, tool: CodingTool): ReadinessLine | undefined {
 function connectLine(
   tools: Tools,
   tool: CodingTool,
+  runner: string,
 ): ReadinessLine | undefined {
   if (!notConnected(tools, tool)) return undefined;
   return {
-    text: `${toolNames[tool]} isn't connected. The computer's owner connects it there, on the computer itself.`,
+    text: `${toolNames[tool]} isn't connected. The computer's owner connects it there, in the Workngn app under “This Computer…”, “Check programs” and “Coding tools”. Without the app, type this on the computer:`,
+    command: `${runner} coding-tools connect ${tool}`,
   };
 }
 
@@ -210,7 +233,7 @@ export function keyLine(
   switch (state) {
     case "missing":
       return {
-        text: "There's no key for Claude Code yet. To save one, type this on the computer:",
+        text: "There's no key for Claude Code yet. To save one, open “This Computer…” in the Workngn app there, then “Check programs”. Without the app, type this on the computer:",
         command: `${runner} key`,
       };
     case "there":
@@ -251,7 +274,9 @@ function claudeLine(
         text: "Agents can't work on this system yet, only on macOS and Linux.",
       };
     case "found":
-      return { text: "This version can't use Claude Code yet." };
+      return {
+        text: "Agents can't use Claude Code on this computer yet. So far, that takes a Mac without a Workngn of its own, and the newest Workngn app or runner there.",
+      };
     default:
       return {
         text: "We couldn't check Claude Code. Check again, or start it once in a terminal on the computer.",

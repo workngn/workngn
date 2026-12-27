@@ -7,9 +7,9 @@ order: 10
 ---
 
 ::: without mac
-**You can't download the app yet, and agents can't work with the real Claude Code yet.** Developers can [build the app](https://github.com/workngn/workngn/blob/main/docs/desktop.md) from the public code on a Mac.
+**You can't download the app yet.** Developers can [build the app](https://github.com/workngn/workngn/blob/main/docs/desktop.md) from the public code on a Mac. Such an app never starts Claude Code.
 ::: with mac
-**[Download the app](/download/) of version VERSION.** Agents can't work with the real Claude Code yet.
+**[Download the app](/download/) of version VERSION.**
 :::
 
 The app works on Macs with macOS 14 or newer. There is also [an app for Debian and Ubuntu](/docs/linux-app/). On any computer, you can also open a team's workspace in a browser.
@@ -29,10 +29,12 @@ The app shows your workspace in a window of its own. It adds:
 ## Install it
 
 1. Choose the file for your Mac: one is for Apple chips (M1 or later), the other for Intel. "About This Mac" in the Apple menu says which you have.
-2. Open the file, and move Workngn to the Applications folder. Opened from the downloaded file, the app can't update itself.
-3. Open Workngn from Applications.
+2. Open the file, and move Workngn to the Applications folder.
+3. Open Workngn from Applications. If macOS blocks it, Apple hasn't checked this version. The [notes of the version](https://github.com/workngn/workngn/releases) then say so near the end. Check the file with `SHA256SUMS` first, as they describe. Then close the message, open **Privacy & Security** in System Settings, and choose **Open Anyway** beside Workngn.
 
-The app looks for a new version when it opens and once a day, and downloads it. It installs nothing until you choose "Restart and update" under "Updates…" in the "Workngn" menu. There you can also stop it from looking by itself.
+**Version 0.1 doesn't update itself yet.** Look at the [download page](/download/) from time to time. To update, quit Workngn, download the new version, and replace the app in Applications. Your workspace and your settings stay. Make a [backup](/docs/own-computer/) first if Workngn runs on this Mac.
+
+Later versions will look for a new one when they open and once a day, and download it. They install nothing until you choose "Restart and update" under "Updates…" in the "Workngn" menu. There you will also be able to stop them from looking by themselves.
 :::
 
 ## Set it up
@@ -51,20 +53,20 @@ If nothing answers at an address of this Mac any more, the app shows the first p
 
 ## Connect this computer
 
-You need this only to prepare your own agents. "What is missing in this version" below says what they can't do yet.
+You need this only for your own agents. "What is missing in this version" below says where they can't work yet.
 
 1. In the app, open "Computers" in the workspace, choose "Connect a computer" and then "Connect this computer". If you see "Code" instead, check "This Computer…" before you try to connect again.
 2. The app asks in its own window. Choose "Connect computer" only if it shows your own email address, or your own name if your account has only a name. If you said no by mistake, choose "Try again" in the workspace.
 
-"This Computer…" in the "Workngn" menu shows the connection. "Check programs" there tells you whether the app found Git and Claude Code. Claude Code stays "Not ready", because this version can't use it yet.
+"This Computer…" in the "Workngn" menu shows the connection. "Check programs" there tells you whether the app found Git and Claude Code, and whether there is a key. "Add key" saves one in the Mac's Keychain.
 
-"Coding tools" under "Check programs" lists the AI programs on this computer. Agents can use only the ones that you connect. Before each one, the app tells you which company reads your project and what a run can cost.
+"Coding tools" under "Check programs" lists the AI programs on this computer. Agents can use only the ones that you connect, and at first that's none, not even Claude Code. Choose "Connect…" beside it. Before each one, the app tells you which company reads your project and what a run can cost.
 
 To disconnect, open "Computers" in the workspace, choose "Disconnect" beside your computer and confirm with "Disconnect". When you connect again, allow your folders and set their rules again. Your limits stay.
 
 ## Choose folders for agents
 
-You can already decide what agents may do later. Choose "This Computer…" and then "Folders for agents". The list shows the projects that you can see. If the app can't load them, it shows only folders you already allowed. Check the connection and reopen the list.
+You decide where agents may work, and what they may do. Choose "This Computer…" and then "Folders for agents". The list shows the projects that you can see. If the app can't load them, it shows only folders you already allowed. Check the connection and reopen the list.
 
 1. Choose "Choose folder…" beside a project, and pick the top folder of its Git project.
 2. Read what the app shows. Agents work in a copy of the folder, but **programs from the project can do everything on this computer that you can do.** The app also names who else can use an agent here.
@@ -94,8 +96,8 @@ If an agent is working when you quit, the app asks first. Quitting then stops th
 
 ## What is missing in this version
 
-- **Work by agents.** You can connect the computer and choose folders, rules and limits. A run that you start waits, because this version can't start Claude Code yet.
-- **A key.** The app can't save one for Claude Code or Kimi yet. Never paste a key anywhere else in Workngn for this.
+- **Agents beside your own Workngn.** They work only on a Mac that has no Workngn of its own.
+- **A key for Kimi.** The app can save one only for Claude Code. Never paste a key anywhere else in Workngn.
 ::: without mac
 - **A download.** It comes once Apple has checked the app. If you build the app yourself, another Mac may ask you to allow it in System Settings.
 - **Updates.** The app that you build doesn't update itself. "Updates…" in the "Workngn" menu says so.
@@ -111,6 +113,7 @@ If an agent is working when you quit, the app asks first. Quitting then stops th
 | "Workngn no longer runs at …"                             | Start the Workngn that ran at that address of this Mac, and choose "Try again". Or choose one of the two ways below it                   |
 | "This link leads to another server"                       | The app opens only links to the server you chose. Open the link in your browser                                                          |
 | No notifications                                          | Allow them for Workngn in the Mac's System Settings, under "Notifications"                                                               |
+| "Waiting for the other runner"                            | Wait for the last agent's work to finish saving. If you started the runner in a terminal, stop it there                                  |
 | "No connection to the server"                             | Wait. The app keeps trying to bring this computer online                                                                                 |
 | "This computer is offline"                                | Read the reason below it, then choose "Try again"                                                                                        |
 | "This computer went online somewhere else"                | If you don't know why, disconnect it under "Computers"                                                                                   |

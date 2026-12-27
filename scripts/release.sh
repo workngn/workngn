@@ -78,9 +78,9 @@ git archive "$commit" | tar -xf - -C "$work/new"
 echo "== The page"
 (cd "$work/new/web" && pnpm install --frozen-lockfile --loglevel=error && node_modules/.bin/vite build --logLevel error)
 
-build() { # PROGRAM SYSTEM PROCESSOR FILE
+build() { # PROGRAM SYSTEM PROCESSOR FILE [MORE FLAGS]
 	(cd "$work/new" && CGO_ENABLED=0 GOOS=$2 GOARCH=$3 nice -n 15 go build -p 4 -trimpath -buildvcs=false -tags page \
-		-ldflags "-X workbench/internal/buildinfo.Version=$version" -o "$4" "./cmd/$1")
+		-ldflags "-X workbench/internal/buildinfo.Version=$version${5:-}" -o "$4" "./cmd/$1")
 }
 # The licenses of the software of others. They ask that their text comes along.
 (cd "$work/new" && go build -trimpath -buildvcs=false -o "$work/licenses" ./cmd/licenses)
@@ -104,14 +104,17 @@ for processor in amd64 arm64; do
 	pack "$name" server
 done
 
-# As in the desktop app, this runner can't start the real Claude Code: internal/runner/tool/real.go.
+# Only the Mac's can start the real Claude Code, as in the desktop app: internal/runner/tool/real.go. On Linux there is no
+# place for a key yet.
 for system in darwin linux; do
 	for processor in amd64 arm64; do
 		shown=${system/darwin/macos}
 		echo "== The runner for $shown, $processor"
 		name="workngn-runner-$version-$shown-$processor"
 		mkdir "$work/$name"
-		build runner "$system" "$processor" "$work/$name/workngn-runner"
+		may=no real=
+		[ "$system" != darwin ] || may=yes real=" -X workbench/internal/runner/tool.may=start-real"
+		build runner "$system" "$processor" "$work/$name/workngn-runner" "$real"
 		cp "$work/new/LICENSE" "$work/$name/LICENSE"
 		licenses runner "$system" "$processor" "$work/$name/LICENSES-OF-OTHERS.txt"
 		cp "$work/new/deploy/runner.md" "$work/$name/README.md"
@@ -119,6 +122,7 @@ for system in darwin linux; do
 		if [ "$system/$processor" = "$(go env GOOS)/$(go env GOARCH)" ]; then
 			said=$("$work/$name/workngn-runner" version)
 			[ "$said" = "workngn-runner $version" ] || fail "the runner calls itself: $said"
+			scripts/may-start.sh "$work/$name/workngn-runner" "$may"
 		fi
 	done
 done

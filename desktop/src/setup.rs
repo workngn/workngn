@@ -101,7 +101,7 @@ fn read(found: &Message) -> Shown {
         "missing" => line("Claude Code", false, "Claude Code wasn't found. Install it, then check again.", "claude"),
         "tooOld" => line("Claude Code", false, &format!("Version {version} is too old. Update it, then check again."), "claude"),
         "needsPackages" => line("Claude Code", false, "Agents need bubblewrap and socat, and the system must let bubblewrap start. The guide for the runner says how.", ""),
-        "found" => line("Claude Code", false, "This version can't use Claude Code yet.", ""),
+        "found" => line("Claude Code", false, "Agents can't use Claude Code here yet. So far, that takes a Mac without a Workngn of its own.", ""),
         "unsupported" => line("Claude Code", false, "Agents can't work on this system yet, only on macOS and Linux.", ""),
         _ => line("Claude Code", false, AGAIN, ""),
     };
@@ -114,7 +114,8 @@ fn read(found: &Message) -> Shown {
     if found.claude == "unsupported" {
         return Shown { state: "done", lines: vec![claude], ..Default::default() };
     }
-    let mut lines: Vec<Line> = [Some(git), Some(claude), key].into_iter().flatten().collect();
+    let connect = found.no_tool.then(|| line("Coding tools", false, "No coding tool is connected yet, so agents can't start. Choose “Coding tools” below to connect one.", ""));
+    let mut lines: Vec<Line> = [Some(git), Some(claude), key, connect].into_iter().flatten().collect();
     let good = lines.iter().all(|line| line.good); // nobody needs OpenCode or Kimi for the other agents
     lines.extend(found.open_code.as_ref().map(service));
     lines.extend(open_code_key(&found.open_code_key));
@@ -216,6 +217,8 @@ mod tests {
     fn says_what_is_missing_and_what_helps() {
         assert!(found("ready", "ready", "unsupported").good);
         assert!(found("ready", "ready", "there").good);
+        let nothing = read(&Message { git: "ready".into(), claude: "ready".into(), key: "there".into(), no_tool: true, ..Default::default() });
+        assert!(!nothing.good && nothing.tools && nothing.lines[3].text.contains("No coding tool is connected"));
         for (git, claude, key) in [("missing", "ready", "there"), ("tooOld", "ready", "there"), ("ready", "tooOld", "there"), ("ready", "ready", "missing"), ("", "ready", "there"), ("ready", "new word", "there")] {
             let shown = found(git, claude, key);
             assert!(!shown.good && shown.lines.iter().filter(|line| !line.good).count() == 1, "{git} {claude} {key}");
@@ -224,7 +227,7 @@ mod tests {
         assert_eq!(missing.lines.iter().map(|line| help(line.help).is_some()).collect::<Vec<_>>(), [true, true]);
         assert_eq!(found("ready", "unsupported", "missing").lines.len(), 1);
         assert!(missing.tools && !found("ready", "unsupported", "missing").tools);
-        assert_eq!(found("ready", "found", "unsupported").lines[1].text, "This version can't use Claude Code yet.");
+        assert_eq!(found("ready", "found", "unsupported").lines[1].text, "Agents can't use Claude Code here yet. So far, that takes a Mac without a Workngn of its own.");
         assert_eq!(help("https://evil.example"), None);
     }
 

@@ -1,5 +1,4 @@
 import {
-  createContext,
   type FormEvent,
   type ReactNode,
   type RefObject,
@@ -34,7 +33,7 @@ import {
 } from "./design";
 import { excess } from "./excess";
 import { focusOn } from "./focus";
-import { keepRunTexts, type RunTextKind, type RunTexts } from "./keptRunTexts";
+import { type RunTexts, RunTextsContext } from "./keptRunTexts";
 import type { Live } from "./live";
 import { newId } from "./messages";
 import { ReviewLines } from "./reviewLines";
@@ -48,6 +47,8 @@ import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
 import { useOpen } from "./useOpen";
 import "./comments.css";
+
+export { RunTextsContext } from "./keptRunTexts";
 
 const isProblem = (result: CommentList) => !result.ok;
 
@@ -75,12 +76,6 @@ export type Talk = {
 };
 
 export const keyOf = ({ file, side, line }: Place) => `${file} ${side} ${line}`;
-
-export const RunTextsContext = createContext<
-  (runId: string, kind: RunTextKind) => RunTexts
->((runId, kind) =>
-  keepRunTexts({ accountId: "", workspaceId: "" }, () => false).of(runId, kind),
-);
 
 export function useTalk(props: {
   runId: string;

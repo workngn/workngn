@@ -1,5 +1,6 @@
 import {
   Fragment,
+  memo,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -12,10 +13,13 @@ import { useOutletContext } from "react-router";
 import { AddTicket } from "./AddTicket";
 import { usableAgents } from "./agents";
 import {
+  boardTickets,
   type Columns,
+  cardContent,
   cardOrder,
   findCard,
   firstFilled,
+  hiddenByFilter,
   inColumns,
   putTicket,
   returnCard,
@@ -24,7 +28,7 @@ import {
   statuses,
   withMove,
 } from "./board";
-import { CopyLink } from "./CopyLink";
+import { TicketCopy } from "./CopyLink";
 import type { Channel } from "./channels";
 import {
   AgentSign,
@@ -61,7 +65,7 @@ import {
   type TicketPageProps,
   useProjectTickets,
 } from "./TicketPages";
-import { useAgents } from "./TicketRuns";
+import { useAgents, useComputers } from "./TicketRuns";
 import { isFiltered, matches } from "./ticketFilter";
 import type { Status, Ticket } from "./tickets";
 import { assigneeWords, statusWords, titleOf } from "./ticketWords";
@@ -90,8 +94,9 @@ export function BoardPage(props: Props) {
 type OpenProps = Props & { project: Project; home: Channel | undefined };
 
 function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
-  const { base, api, live } = rest;
+  const { base, api, live, computerApi } = rest;
   const agents = useAgents(rest.agentApi, live);
+  const computers = useComputers(computerApi, live);
   const heading = useOutletContext<RefObject<HTMLHeadingElement | null>>();
   const open = useOpenCard(`${base}/p/${project.id}/board`, rest, heading);
   const { result, setResult, reload, moreTickets, runMark } = useProjectTickets(
@@ -121,9 +126,28 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   // Whoever adds a ticket sees it, also if it doesn't fit the filter.
   const [added, setAdded] = useState(() => new Set<string>());
   const [menu, setMenu] = useState<CardPosition & { id: string }>();
-  const fitting = new Set(tickets.filter((one) => matches(one, filter)));
-  const visible = tickets.filter(
-    (one) => fitting.has(one) || added.has(one.id) || menu?.id === one.id,
+  const [pressed, setPressed] = useState<CardsProps["menu"]>();
+  const [picked, setPicked] = useState<string>();
+  const visible = boardTickets(
+    tickets,
+    filter,
+    added,
+    menu?.id ?? picked ?? pressed?.id,
+  );
+  const chosenFilter = JSON.stringify(filter);
+  const previous = useRef({ filter: chosenFilter, visible });
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { filter: chosenFilter, visible };
+    // Whoever has just chosen a filter knows why cards go.
+    if (last.filter !== chosenFilter) return;
+    const gone = hiddenByFilter(last.visible, visible, tickets);
+    if (gone.length) setHidden(new Set(gone.map((one) => one.id)));
+  });
+  const showing = new Set(visible);
+  const missing = tickets.filter(
+    (one) => hidden.has(one.id) && !showing.has(one),
   );
   const readOnly = home?.archived === true;
   return (
@@ -138,6 +162,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
             asked={asked}
             name={nameOfId(asked.ticketId)}
             agents={usableAgents(agents, rest.accountId)}
+            computers={computers}
           />
         )}
         {result?.ok && (
@@ -148,6 +173,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
                   filter={filter}
                   onChange={(next) => {
                     setAdded(new Set());
+                    setHidden(new Set());
                     setFilter(
                       isFiltered(next)
                         ? { ...next, status: chosen.status }
@@ -155,32 +181,32 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
                     );
                   }}
                   tickets={tickets}
-                  shown={fitting.size}
+                  shown={tickets.filter((one) => matches(one, filter)).length}
                   labels={labels}
                 />
               )
             }
-            leftBoard={(id) => {
-              const ticket = tickets.find((one) => one.id === id);
-              return ticket
-                ? `${nameOf(project, ticket)} is in ${statusWords[ticket.status]} and no longer appears on this board.`
-                : "The ticket is no longer on this board.";
-            }}
+            // Of a ticket that a filter hides, "hidden" tells everybody.
+            leftBoard={(id) =>
+              tickets.some((one) => one.id === id)
+                ? ""
+                : "The ticket is no longer on this board."
+            }
+            hidden={
+              missing.length === 1 && missing[0]
+                ? `Your filters hide ${nameOf(project, missing[0])}.`
+                : missing.length
+                  ? `Your filters hide ${missing.length} more tickets.`
+                  : ""
+            }
+            pressed={pressed}
+            setPressed={setPressed}
+            setPicked={setPicked}
             menu={menu}
             setMenu={setMenu}
             tickets={visible}
-            runMark={(ticket) => {
-              const mark = runMark(ticket);
-              const away = offlineCard(ticket, agents);
-              return away ? (
-                <>
-                  {mark}
-                  <span className="quiet">{away}</span>
-                </>
-              ) : (
-                mark
-              );
-            }}
+            runMark={runMark}
+            offline={(ticket) => offlineCard(ticket, agents)}
             labels={labels}
             older={result.older}
             moreTickets={moreTickets}
@@ -202,9 +228,10 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
           title={shown ? nameOf(project, shown) : "Ticket"}
           actions={
             shown && (
-              <CopyLink
+              <TicketCopy
                 key={shown.id}
-                label="Link to this ticket"
+                number={nameOf(project, shown)}
+                title={shown.title}
                 link={ticketAddress(base, project.id, shown.id)}
               />
             )
@@ -257,10 +284,15 @@ function TicketPanel(props: {
 }
 
 type CardsProps = {
+  hidden: string;
+  pressed: CardsProps["menu"];
+  setPressed: CardsProps["setMenu"];
+  setPicked: (id: string | undefined) => void;
   leftBoard: (id: string) => string;
   menu: (CardPosition & { id: string }) | undefined;
   setMenu: (menu: CardsProps["menu"]) => void;
   runMark: ReturnType<typeof useProjectTickets>["runMark"];
+  offline: (ticket: Ticket) => string; // about the computer of its agent
   filters: ReactNode;
   tickets: Ticket[];
   labels: TicketLabel[] | undefined;
@@ -288,8 +320,13 @@ type CardPosition = { status: Status; index: number };
 
 function Cards(props: CardsProps) {
   const { tickets, project, forms, open, readOnly } = props;
-  const [said, setSaid] = useState("");
+  const [speech, setSpeech] = useState<{ line: string; move?: string }>({
+    line: "",
+  });
+  const setSaid = (line: string, move?: string) => setSpeech({ line, move });
+  const byId = new Map(tickets.map((ticket) => [ticket.id, ticket]));
   const moves = useMoves(
+    byId,
     async (ticket, spot) => {
       const result = await props.change(ticket, spot);
       // After Cancel, there is nothing to explain, but the card goes back.
@@ -300,7 +337,8 @@ function Cards(props: CardsProps) {
     props.show,
     props.reload,
   );
-  const columns = inColumns(tickets, moves.spots, props.menu);
+  const pinned = props.menu ?? props.pressed;
+  const columns = inColumns(tickets, moves.spots, pinned);
   // Menus use the full columns, before a keyboard move previews a different order.
   const positions = new Map<string, CardPosition>();
   for (const status of statuses) {
@@ -318,9 +356,16 @@ function Cards(props: CardsProps) {
   const [current, setCurrent] = useState(""); // the card that Tab goes to
   const page = useRef<HTMLDivElement>(null);
 
-  const byId = (id: string) => tickets.find((one) => one.id === id);
+  const lastMove = speech.move && byId.get(speech.move);
+  const feedback = lastMove ? moves.feedback(lastMove) : undefined;
+  const said =
+    lastMove && (feedback?.problem || feedback?.notice)
+      ? `${nameOf(project, lastMove)}. ${feedback.problem ?? feedback.notice}`
+      : feedback?.over
+        ? "" // it may be somewhere else by now
+        : speech.line;
   const nameById = (id: string) => {
-    const ticket = byId(id);
+    const ticket = byId.get(id);
     return ticket ? nameOf(project, ticket) : "The ticket";
   };
 
@@ -381,18 +426,21 @@ function Cards(props: CardsProps) {
   });
 
   function drop(id: string, spot: Spot) {
-    const ticket = byId(id);
+    const ticket = byId.get(id);
     if (!ticket) return;
     menuMove.current = props.menu?.id;
     props.setMenu(undefined);
+    props.setPressed(undefined);
     const next = withMove(columns, id, spot);
     const where = whereIs(next, id);
     focus(id);
-    if (where === whereIs(columns, id)) {
+    // A card held in place can have a different position on the server.
+    const before = pinned ? inColumns(tickets, moves.spots) : columns;
+    if (where === whereIs(before, id)) {
       setSaid(`${nameById(id)} stays in ${where}.`);
       return;
     }
-    setSaid(`${nameById(id)} is now in ${where}.`);
+    setSaid(`${nameById(id)} is now in ${where}.`, id);
     moves.move(ticket, spot);
   }
 
@@ -418,16 +466,26 @@ function Cards(props: CardsProps) {
     open: showCard,
     readOnly,
   });
+  const { setPicked } = props;
+  useLayoutEffect(
+    () => setPicked(keyboard.heldId),
+    [keyboard.heldId, setPicked],
+  );
   const all = keyboard.shown;
   const visible = limited(all, keyboard.heldId);
+  const ids = statuses.flatMap((status) =>
+    visible[status].map((ticket) => ticket.id),
+  );
   const { rowRef } = useRowFocus(
-    statuses.flatMap((status) => visible[status].map((ticket) => ticket.id)),
-    (row) => (afterRefusal(row) ?? row).focus(),
+    ids,
+    (row) => (afterRefusal(row) ?? row).focus({ preventScroll: true }),
     (id, next) => {
       const at = positions.get(id);
       if (next === id && at) {
         setColumn(at.status);
-        setSaid(`${nameById(id)} is in ${whereIs(columns, id)}.`);
+        // A move that didn't work says more than the place where the card is back.
+        if (!(speech.move === id && (feedback?.problem || feedback?.notice)))
+          setSaid(`${nameById(id)} is in ${whereIs(columns, id)}.`);
       } else {
         setSaid(props.leftBoard(id));
         if (!next) focusOn(page.current);
@@ -436,7 +494,7 @@ function Cards(props: CardsProps) {
         focus(next, positions.get(next)?.status);
     },
   );
-  const dragging = useDragging(visible, drop);
+  const dragging = useDragging(visible, drop, props.setPressed);
   const { drag } = dragging;
   const landing =
     drag?.spot && findCard(withMove(visible, drag.id, drag.spot), drag.id);
@@ -450,13 +508,27 @@ function Cards(props: CardsProps) {
     });
   }
 
+  // A card can keep its drawing, but its next action needs today's neighbours.
+  const actions = {
+    showCard,
+    drop,
+    columns,
+    positions,
+    onKeyDown: keyboard.onKeyDown,
+  };
+  const latest = useRef(actions);
+  useLayoutEffect(() => {
+    latest.current = actions;
+  });
+
   function card(ticket: Ticket, isTabStop: boolean) {
     const { id, assignee } = ticket;
     const mark = props.runMark(ticket);
+    const away = props.offline(ticket);
     const title = titleOf(ticket);
     const name = nameOf(project, ticket);
     const at = positions.get(id);
-    const problem = moves.problem(ticket);
+    const { problem, notice } = moves.feedback(byId.get(id) ?? ticket);
     const state: CardState | undefined =
       drag?.id === id
         ? "moving"
@@ -468,77 +540,114 @@ function Cards(props: CardsProps) {
               ? "saving"
               : undefined;
     return (
-      <BoardCard
-        ref={rowRef(id)}
-        number={name}
-        title={title}
-        href={open.addressOf(id)}
-        link={CardLink}
-        onClick={(event) => {
-          if (
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.ctrlKey ||
-            event.metaKey ||
-            event.altKey ||
-            event.shiftKey
-          )
-            return;
-          if (
-            !(event.target instanceof Element) ||
-            !event.target.closest("a.w-ticket-title")
-          )
-            return;
-          event.preventDefault();
-          showCard(id);
-        }}
-        priority={<Priority level={ticket.priority} />}
-        assignee={
-          assignee && (
-            <>
-              {assignee.kind === "agent" ? (
-                <AgentSign name={assignee.name} small />
-              ) : (
-                <PersonSign name={assignee.name} small />
-              )}
-              {assigneeWords(ticket)}
-            </>
-          )
-        }
-        menu={
-          !readOnly &&
-          at && (
-            <MoveMenu
-              card={name}
-              groups={choices(columns, at)}
-              onOpenChange={(open) =>
-                props.setMenu(open ? { id, ...at } : undefined)
-              }
-              onMove={(choice) => drop(id, spotOf(columns, id, at, choice))}
-            />
-          )
-        }
-        marks={
-          (mark || ticket.blocked || ticket.labelIds) && (
-            <>
-              {mark}
-              {ticket.blocked && <Blocked />}
-              <LabelTags
-                ticket={ticket}
-                labels={props.labels}
-                short={mark ? "marked" : true}
-              />
-            </>
-          )
-        }
-        state={state}
-        problem={problem}
-        data-ticket={id}
-        tabIndex={isTabStop ? 0 : -1}
-        aria-describedby="board-keys"
-        onFocus={() => setCurrent(id)}
-        onKeyDown={(event) => keyboard.onKeyDown(event, id)}
-        {...(!readOnly && dragging.card(id, `${name} ${title}`))}
+      <CardDrawing
+        content={cardContent(ticket, props.labels)}
+        details={JSON.stringify([
+          name,
+          open.addressOf(id),
+          readOnly,
+          !!mark,
+          away,
+          state,
+          problem,
+          notice,
+          !!notice && speech.move === id,
+          isTabStop,
+          at?.status,
+          at?.index === 0,
+          at && at.index === columns[at.status].length - 1,
+          // The focused row needs the latest neighbours if it disappears.
+          current === id && ids,
+        ])}
+        draw={() => (
+          <BoardCard
+            ref={rowRef(id)}
+            number={name}
+            title={title}
+            href={open.addressOf(id)}
+            link={CardLink}
+            onClick={(event) => {
+              if (
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.altKey ||
+                event.shiftKey
+              )
+                return;
+              if (
+                !(event.target instanceof Element) ||
+                !event.target.closest("a.w-ticket-title")
+              )
+                return;
+              event.preventDefault();
+              latest.current.showCard(id);
+            }}
+            priority={<Priority level={ticket.priority} />}
+            assignee={
+              assignee && (
+                <>
+                  {assignee.kind === "agent" ? (
+                    <AgentSign name={assignee.name} small />
+                  ) : (
+                    <PersonSign name={assignee.name} small />
+                  )}
+                  {assigneeWords(ticket)}
+                </>
+              )
+            }
+            menu={
+              !readOnly &&
+              at && (
+                <MoveMenu
+                  card={name}
+                  groups={choices(columns, at)}
+                  onOpenChange={(open) => {
+                    const here = latest.current.positions.get(id);
+                    props.setMenu(open && here ? { id, ...here } : undefined);
+                  }}
+                  onMove={(choice) => {
+                    const { positions, drop, columns } = latest.current;
+                    const here = positions.get(id);
+                    if (here) drop(id, spotOf(columns, id, here, choice));
+                  }}
+                />
+              )
+            }
+            marks={
+              (mark || away || notice || ticket.blocked || ticket.labelIds) && (
+                <>
+                  {mark}
+                  {away && <span className="quiet">{away}</span>}
+                  {notice && (
+                    <span role={speech.move === id ? undefined : "status"}>
+                      {notice}
+                    </span>
+                  )}
+                  {ticket.blocked && <Blocked />}
+                  <LabelTags
+                    ticket={ticket}
+                    labels={props.labels}
+                    short={mark || away ? "marked" : true}
+                  />
+                </>
+              )
+            }
+            state={state}
+            problem={problem}
+            data-ticket={id}
+            tabIndex={isTabStop ? 0 : -1}
+            aria-describedby="board-keys"
+            onFocus={() => setCurrent(id)}
+            onKeyDown={(event) => latest.current.onKeyDown(event, id)}
+            onPointerDown={() => {
+              const here = latest.current.positions.get(id);
+              if (here && !readOnly) props.setPressed({ id, ...here });
+            }}
+            {...(!readOnly && dragging.card(id, `${name} ${title}`))}
+          />
+        )}
       />
     );
   }
@@ -565,6 +674,11 @@ function Cards(props: CardsProps) {
           </Button>
         )}
         {props.filters}
+        {props.hidden && (
+          <span className="ticket-filters-count" role="status">
+            {props.hidden}
+          </span>
+        )}
       </div>
       <div className="board-cards" ref={page} {...dragging.board}>
         <div className="board-chooser">
@@ -693,6 +807,13 @@ function Cards(props: CardsProps) {
     </>
   );
 }
+
+const CardDrawing = memo(
+  ({ draw }: { content: string; details: string; draw: () => ReactNode }) =>
+    draw(),
+  (before, after) =>
+    before.content === after.content && before.details === after.details,
+);
 
 /** What the Move menu of a card offers. */
 function choices(columns: Columns, at: CardPosition) {

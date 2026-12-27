@@ -1,5 +1,5 @@
 // Package apikey keeps the person's own API key for Claude Code on their computer. Where it lies is a
-// Place. There is no real one yet: the first real runs must show which place an agent can't read.
+// Place. The real one is the Mac's Keychain, see package keychain. On Linux there is none yet.
 package apikey
 
 import (

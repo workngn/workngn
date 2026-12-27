@@ -12,6 +12,7 @@ import {
   stateWords,
   usableAgents,
 } from "./agents";
+import { departedOwner } from "./confirmationWords";
 import { CantShow, Loading } from "./NotLoaded";
 import "./agents.css";
 import { type ComputerList, createComputers, lastSeen } from "./computers";
@@ -32,10 +33,10 @@ import {
 import { rowOrder } from "./directList";
 import { KeepListRow } from "./KeepListRow";
 import type { Live } from "./live";
-import { NotYet } from "./NotYet";
 import type { Project } from "./projects";
 import { useAnswer } from "./useAnswer";
 import { sectionPlace, useReturnToRow, useSavedList } from "./useListPlace";
+import { useMemberIds } from "./useMemberIds";
 import type { Workspace } from "./workspaces";
 
 export type AgentProps = {
@@ -167,6 +168,7 @@ export function AgentsPage(props: AgentProps) {
   const inUse = matches.filter((agent) => !agent.archived);
   useReturnToRow(sectionPlace(place, inUse, archived), result?.ok === true);
   const filtered = !!search || choice !== "all";
+  const members = useMemberIds(props, showArchived && archived.length > 0);
   const active = agents.some((agent) => !agent.archived);
   const empty = result?.ok && !filtered && !active;
   function change(text: string, filter: string) {
@@ -190,9 +192,11 @@ export function AgentsPage(props: AgentProps) {
             address={`${base}/agents/${agent.id}`}
             mine={agent.ownerId === accountId}
             use={
-              result?.ok && result.defaultId === agent.id
-                ? "Your default agent"
-                : sharedWords(agent, accountId)
+              agent.archived
+                ? departedOwner("agent", agent.ownerId, members)
+                : result?.ok && result.defaultId === agent.id
+                  ? "Your default agent"
+                  : sharedWords(agent, accountId)
             }
           />
         ))}
@@ -214,9 +218,11 @@ export function AgentsPage(props: AgentProps) {
       <title>{`Agents of ${workspace.name} – Workngn`}</title>
       <div className="w-page-head">
         <h1>Agents</h1>
+        {workspace.role === "member" && (
+          <Link to={`${base}/ai`}>Your use of agents</Link>
+        )}
         {active && create}
       </div>
-      <NotYet />
       {!result && <Loading />}
       {result && !result.ok && <AgentsProblem message={result.message} />}
       {many && result?.ok && (

@@ -1,6 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { insideApp, showInApp } from "./desktopApp";
+import { insideApp } from "./desktopApp";
 import { type Owner, remembered } from "./remembered";
 import { failure, limit } from "./replies";
 import type { Notice } from "./teller";
@@ -44,15 +44,11 @@ export async function askForPermission(): Promise<Permission> {
   return permissionNow();
 }
 
-/** Shows a notification. "open" leads to its page after a click. The answer takes it away again. */
+/** Shows a notification of the browser. "open" leads to its page after a click. The answer takes it away again. */
 export function showNotice(
   notice: Notice,
   open: (page: string) => void,
 ): () => void {
-  if (insideApp()) {
-    showInApp(notice);
-    return () => {}; // the app removes them only all together, see "icon" in desktopApp.ts
-  }
   try {
     // The tag replaces an older one about the same thing.
     const shown = new Notification(notice.title, {

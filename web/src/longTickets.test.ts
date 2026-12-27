@@ -39,7 +39,7 @@ function list(search = "", ticketLimit?: number) {
 test("the list starts with 50 links and keeps the full count", () => {
   const html = list();
   expect(html.match(/<li>/g)?.length).toBe(50);
-  expect(html).toContain("2000 tickets");
+  expect(html).toContain("2,000 tickets");
   expect(html).toContain("Show more");
   expect(html).toContain('href="/p/p/t/2000"');
   expect(html).not.toContain('href="/p/p/t/1950"');
@@ -48,7 +48,7 @@ test("the list starts with 50 links and keeps the full count", () => {
 test("going back restores the expanded, filtered list in order", () => {
   const html = list("?status=todo&sort=oldest", 100);
   expect(html.match(/<li>/g)?.length).toBe(100);
-  expect(html).toContain("1000 of 2000 tickets");
+  expect(html).toContain("1,000 of 2,000 tickets");
   expect(html).toContain('href="/p/p/t/200"');
   expect(html).not.toContain('href="/p/p/t/202"');
 });
@@ -60,6 +60,8 @@ test("the board draws 50 cards per column and counts all matches", () => {
     base: "",
     projects: { ok: true, projects: [project] },
     channels: [],
+    computerApi: { list: async () => ({ computers: [] }) },
+    live: { subscribe: () => () => {} },
     forms: { read: () => ({ draft: { title: "" } }) },
   } as unknown as ComponentProps<typeof BoardPage>;
   const html = renderToStaticMarkup(
@@ -78,5 +80,5 @@ test("the board draws 50 cards per column and counts all matches", () => {
   );
   expect(html.match(/data-ticket=/g)?.length).toBe(100);
   expect(html.match(/Show more/g)?.length).toBe(2);
-  expect(html).toContain("2000 of 2000 tickets");
+  expect(html).toContain("2,000 of 2,000 tickets");
 });

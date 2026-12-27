@@ -6,7 +6,7 @@ Larger decisions are written down with their reasons in the [decision notes](doc
 
 ## How somebody becomes a maintainer
 
-A maintainer answers issues, reviews changes and merges them.
+A maintainer answers issues, reviews changes and merges them. Today [a coordinating agent](docs/how-we-work.md#who-does-what) merges for the owner.
 
 1. You have helped for a while: with changes, reviews or good answers. That can start only when we [accept changes from outside](CONTRIBUTING.md).
 2. The owner asks you, or you ask the owner. The owner decides and says why.

@@ -147,6 +147,14 @@ button[aria-disabled="true"] {
   clip-path: inset(50%);
   pointer-events: none;
 }
+/* It can come on every page, also before somebody signs in. */
+.storage-warning {
+  position: fixed;
+  inset: 1rem 1rem auto;
+  z-index: 10;
+  max-width: 40rem;
+  margin-inline: auto;
+}
 .frame main {
   --notice-line: 2rem;
   --notice-extra: max(0px, var(--notice-height, 0px) - var(--notice-line));
@@ -262,6 +270,7 @@ h3 {
 }
 .invite-create {
   margin-top: var(--w-gap); /* not right below the hint of the field */
+  margin-inline-end: var(--w-gap); /* "Invite link created." stands beside it */
 }
 .invite p {
   margin: 0;
@@ -1263,4 +1272,66 @@ textarea {
     background-size: 0.3125rem 0.3125rem;
     appearance: none;
   }
+}
+
+@media (forced-colors: active) {
+  .account[aria-expanded="true"],
+  .reactions .reaction[aria-pressed="true"],
+  .suggestion-long .suggestion-new {
+    border-inline-start: 4px solid Highlight;
+  }
+  .sidebar .w-button:hover,
+  .account:hover,
+  .fold:hover {
+    text-decoration: underline;
+  }
+  .jump,
+  .shortcuts,
+  .reaction-who,
+  .menu-edge {
+    border: 2px solid CanvasText;
+  }
+  .menu-scroll[data-more] > .person {
+    border-top: 3px double CanvasText;
+  }
+  .new-bar {
+    border-top: 1px solid CanvasText;
+  }
+  button[aria-disabled="true"] {
+    color: GrayText;
+    border-color: GrayText;
+  }
+  .problem,
+  button.primary {
+    font-weight: var(--w-weight-heading);
+  }
+  .example-yours::before {
+    border-style: dashed;
+  }
+  .example-stop:not(:last-child)::after {
+    border-left: 2px solid CanvasText;
+  }
+  select,
+  .w-field-input:is(select),
+  .sidebar .w-field-input:is(select) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+/* In the middle of the page, where the picture was. It goes by itself, and clicks go through it. */
+.picture-gone {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  width: fit-content;
+  height: fit-content;
+  max-width: calc(100% - 2rem);
+  box-sizing: border-box;
+  margin: auto;
+  padding: var(--w-gap);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  pointer-events: none;
 }

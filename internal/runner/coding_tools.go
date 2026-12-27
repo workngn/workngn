@@ -49,12 +49,12 @@ func (r *Runner) connectedPath() string {
 	return filepath.Join(filepath.Dir(r.spending().limitsPath()), "coding-tools.json")
 }
 
-// connectedTools reads the choice anew each time, because another window can change it. Without one, only Claude Code
-// is connected, as on every computer from before there was a choice. If it can't be read, no agent starts.
+// connectedTools reads the choice anew each time, because another window can change it. Without one, nothing is
+// connected, because nobody has said yes yet. If it can't be read, no agent starts.
 func (r *Runner) connectedTools() (connectedTools, error) {
 	text, err := os.ReadFile(r.connectedPath())
 	if errors.Is(err, fs.ErrNotExist) {
-		return connectedTools{[]api.CodingTool{api.ToolClaude}}, nil
+		return connectedTools{}, nil
 	}
 	var now connectedTools
 	if err == nil {
@@ -68,7 +68,7 @@ func (r *Runner) connectedTools() (connectedTools, error) {
 		}
 	}
 	if err != nil {
-		return connectedTools{}, fmt.Errorf("the file %s can't be read, so nobody knows which coding tools agents may use: %w. To go back to Claude Code alone, delete it", r.connectedPath(), err)
+		return connectedTools{}, fmt.Errorf("the file %s can't be read, so nobody knows which coding tools agents may use: %w. To start again with none, delete it", r.connectedPath(), err)
 	}
 	return now, nil
 }

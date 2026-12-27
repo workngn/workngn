@@ -26,6 +26,7 @@ test(
     const body = main(ana);
     const laptop = newRunner();
     await page.setViewportSize({ width: 1280, height: 900 });
+    await laptop.connectClaude();
     await connectComputer(ana, laptop);
     await createAgent(ana, "Claude");
     await startProject(ana);

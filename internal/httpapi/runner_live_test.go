@@ -147,11 +147,14 @@ func TestTheNewestConnectionWins(t *testing.T) {
 	computer := ana.connected(acme)
 	older := computer.online(hello)
 	page := ana.watch(acme, "")
-	page.next()
+	before := page.next().Number
 	for range 10 {
 		newer := computer.online(hello)
 		older.expectClosed(closeTakenOver)
-		page.next()
+		last, err := ana.log.Last(t.Context(), strings.TrimPrefix(acme, "/api/v1/workspaces/"))
+		if err != nil || last != before {
+			t.Fatalf("takeover changed event number from %d to %d: %v", before, last, err)
+		}
 		if one := ana.computers(acme)[0]; one.Status != api.ComputerStatusOnline {
 			t.Fatalf("%+v", one)
 		}
@@ -159,7 +162,9 @@ func TestTheNewestConnectionWins(t *testing.T) {
 	}
 	computer.stillOnline(older)
 	older.CloseNow()
-	page.next()
+	if news := page.next(); news.Kind != api.ComputersChanged || news.Number != before+1 {
+		t.Fatalf("expected only the offline update, got %+v", news)
+	}
 	if one := ana.computers(acme)[0]; one.Status != api.ComputerStatusOffline {
 		t.Errorf("%+v", one)
 	}
@@ -319,7 +324,7 @@ func (b *browser) reset(email string) {
 func (c *computer) dialRunner() (*websocket.Conn, *http.Response, error) {
 	ctx, cancel := context.WithTimeout(c.t.Context(), 10*time.Second)
 	defer cancel()
-	return websocket.Dial(ctx, c.address+"/api/v1/runner/live", &websocket.DialOptions{HTTPClient: testClient(c.t, nil), HTTPHeader: c.header})
+	return websocket.Dial(ctx, c.address+"/api/v1/runner/live", &websocket.DialOptions{HTTPClient: &http.Client{Transport: c.client.Transport}, HTTPHeader: c.header})
 }
 
 // runnerConn is a computer's open connection.
@@ -356,8 +361,9 @@ func (r *runnerConn) write(text string) {
 func (r *runnerConn) read() (message api.RunnerMessage, err error) {
 	ctx, cancel := context.WithTimeout(r.t.Context(), 10*time.Second)
 	defer cancel()
-	_, data, err := r.Read(ctx)
+	kind, data, err := r.Read(ctx)
 	if err == nil {
+		checkNews(r.t, "GET /api/v1/runner/live", kind, data)
 		err = json.Unmarshal(data, &message)
 	}
 	return message, err

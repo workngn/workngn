@@ -7,6 +7,7 @@ import (
 )
 
 // The keys here are invented, and put together so that no scanner takes them for real ones.
+// The public page promises this: known forms of passwords and keys are hidden.
 func TestKeysInCodeAreHidden(t *testing.T) {
 	t.Parallel()
 	c := NewCodeCleaner("/Users/sam", "our-own-key-123")

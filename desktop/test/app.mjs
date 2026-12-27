@@ -10,6 +10,7 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -130,6 +131,11 @@ export const locked = () =>
   "NOT TESTED: the screen is locked, and then no window closes";
 /** Does what nobody can click in a quiet app: "close" the workspace, "look" for updates, and more. See src/quiet.rs. */
 export const act = (what) => writeFileSync(join(folder, what), "");
+/** On a Mac: drops the file with this path, or these words, so many points from the left and the top of the page. */
+export function drop(x, y, what) {
+  writeFileSync(join(folder, "drop-half"), `${x} ${y} ${what}`);
+  renameSync(join(folder, "drop-half"), join(folder, "drop"));
+}
 /** Closes the workspace's window, as its red button does. */
 export const close = () => act("close");
 

@@ -5,12 +5,37 @@ import { type Columns, type Spot, spotAt, statuses } from "./board";
 export function useDragging(
   columns: Columns,
   drop: (id: string, spot: Spot) => void,
+  release: (value: undefined) => void,
 ) {
   // What the board shows. A quick drag can be over before the first redraw, so the card's ID is also kept here.
   const [drag, setDrag] = useState<{ id: string; spot?: Spot }>();
   const held = useRef<string>(undefined);
   const start = useRef<number>(undefined);
+  // A native drag cancels the pointer but keeps the card until drop or dragend.
+  useEffect(() => {
+    let timer: number | undefined;
+    const clear = () => window.clearTimeout(timer);
+    const cancel = () => {
+      if (!held.current) release(undefined);
+    };
+    // Keep the target through the click that follows pointerup.
+    const up = () => {
+      timer = window.setTimeout(cancel);
+    };
+    window.addEventListener("pointerdown", clear);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", cancel);
+    return () => {
+      clear();
+      window.removeEventListener("pointerdown", clear);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", cancel);
+    };
+  }, [release]);
   function end() {
+    release(undefined);
     held.current = undefined;
     window.clearTimeout(start.current);
     setDrag(undefined);
@@ -21,12 +46,13 @@ export function useDragging(
   useEffect(() => {
     if (!dragging) return;
     const stop = () => {
+      release(undefined);
       held.current = undefined;
       setDrag(undefined);
     };
     window.addEventListener("pointermove", stop);
     return () => window.removeEventListener("pointermove", stop);
-  }, [dragging]);
+  }, [dragging, release]);
 
   function over(event: DragEvent<HTMLElement>) {
     const id = held.current;

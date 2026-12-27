@@ -155,9 +155,6 @@ func TestTerminalCodingQuestion(t *testing.T) {
 	t.Setenv("HOME", r.home)
 	pretendPackages(t)
 	w.install(t, "", "claude")
-	if err := r.DisconnectCodingTool(ctx, "claude"); err != nil {
-		t.Fatal(err)
-	}
 	w.runner.in = strings.NewReader("ye")
 	err := w.runner.ConnectCodingTools(ctx)
 	wantAdvice(t, err, "Input ended", "Run the command again")

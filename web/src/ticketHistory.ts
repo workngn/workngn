@@ -48,9 +48,14 @@ const linkWords: Partial<
   ],
 };
 
-/** Says what someone did, to go after their name, and which agent suggested it. */
-export function describeChange(change: TicketChange): string {
-  const did = whatChanged(change);
+const inOneSentence = new Intl.ListFormat("en");
+
+/** Says what someone did in one save, to go after their name, and which agent suggested it. */
+export function describeChange(
+  change: TicketChange,
+  ...more: TicketChange[]
+): string {
+  const did = inOneSentence.format([change, ...more].map(whatChanged));
   return change.suggestedBy
     ? `${did}, as the agent ${change.suggestedBy.name} suggested`
     : did;
@@ -80,4 +85,54 @@ function whatChanged(change: TicketChange): string {
   const to = word(change.to);
   if (!from || !to) return `changed the ${field}`;
   return `changed the ${field} from ${from} to ${to}`;
+}
+
+/** Whether one person or agent saved both together. Before 0.1, each line had a time of its own. */
+const isSameSave = (one: TicketChange, other: TicketChange) =>
+  one.changedAt === other.changedAt &&
+  one.person?.id === other.person?.id &&
+  one.agent?.id === other.agent?.id &&
+  one.suggestedBy?.id === other.suggestedBy?.id;
+
+/** The history in whole sentences, one for each save. */
+export function historyEntries(changes: TicketChange[]) {
+  const saves: [TicketChange, ...TicketChange[]][] = [];
+  for (const change of changes) {
+    const last = saves.at(-1);
+    if (last && isSameSave(last[0], change)) last.push(change);
+    else saves.push([change]);
+  }
+  return saves.map(([first, ...more]) => {
+    const who = first.agent
+      ? `The agent ${first.agent.name}`
+      : first.person?.name;
+    return {
+      number: first.number,
+      changedAt: first.changedAt,
+      text: `${who} ${describeChange(first, ...more)}.`,
+    };
+  });
+}
+
+type Loaded = Extract<TicketHistory, { ok: true }>;
+
+/** Loads earlier lines, page by page, until the one with this number is there, or the first of all. */
+export async function loadThrough(
+  page: Loaded,
+  target: number,
+  ask: (before: number) => Promise<TicketHistory>,
+): Promise<TicketHistory> {
+  const changes = [...page.changes];
+  let earlier = page.earlier;
+  while (earlier) {
+    const before = changes.at(-1)?.number;
+    if (!before || before <= target) break;
+    const more = await ask(before);
+    if (!more.ok) return more;
+    if (more.changes[0]?.number !== before - 1)
+      return { ok: false, message: "History changed. Try again." };
+    changes.push(...more.changes);
+    earlier = more.earlier;
+  }
+  return { ok: true, changes, earlier };
 }

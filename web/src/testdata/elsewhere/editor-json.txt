@@ -1,0 +1,1 @@
+{"name":"elm_worker","args":["--dry-run","$DEST"]}

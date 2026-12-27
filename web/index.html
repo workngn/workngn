@@ -4,10 +4,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Workngn</title>
+    <link rel="stylesheet" href="/src/beforeStart.css" />
     <link rel="icon" type="image/svg+xml" href="/src/design/svg/logo.svg" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main id="before-start" aria-live="polite">
+        <h1>Workngn hasn't started yet</h1>
+        <noscript>
+          <p>JavaScript is off. Turn it on and reload this page.</p>
+        </noscript>
+        <p>
+          The page may not have finished downloading, or your browser may be
+          too old. Check your connection and reload this page first. If that
+          doesn't help, update your browser.
+        </p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

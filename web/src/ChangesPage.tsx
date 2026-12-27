@@ -277,6 +277,7 @@ function ReadRun(
               address={address}
               name={name}
               agents={agents}
+              computers={props.computers}
               accountId={accountId}
               api={api}
               know={[...careful, ...know]}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -96,8 +97,8 @@ type message struct {
 		ToModel   string   `json:"toModel"`
 		Summary   string   `json:"summary"`
 		Usage     struct {
-			Total tokens `json:"total"`
-			Last  tokens `json:"last"`
+			Total *tokens `json:"total"`
+			Last  *tokens `json:"last"`
 		} `json:"tokenUsage"`
 	} `json:"params"`
 }
@@ -313,6 +314,11 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		}
 		var m message
 		if tooLong || json.Unmarshal(line, &m) != nil {
+			if m.Method == "thread/tokenUsage/updated" && begun {
+				bill.miss()
+				wrong("we can't read the token counts needed to check the limit")
+				continue
+			}
 			if !begun && !tooLong && m.Method == "" {
 				wrong("we can't read what it loaded")
 				continue
@@ -337,6 +343,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			wrong("it warns about our settings: " + m.Params.Summary)
 		case m.Params.Thread != "" && begun && m.Params.Thread != seen.Session:
 			wrong("it started another agent")
+		case m.Method == "account/updated": // confirms the sign-in
 		case strings.HasPrefix(m.Method, "item/") && !begun:
 			wrong("it began before the task")
 		case m.Method == "item/started" || m.Method == "item/completed":
@@ -373,13 +380,16 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 				continue // from an earlier run of the session
 			}
 			if !bill.started && m.Params.In != ours {
-				if job.GoesOn { // Codex repeats the last count of the session
-					bill.before(m.Params.Usage.Total)
+				if job.GoesOn && m.Params.Usage.Total.complete() { // Codex repeats the last count of the session
+					bill.before(*m.Params.Usage.Total)
 					continue
 				}
 				bill.miss() // nobody knows what this one is
 			}
-			bill.add(m.Params.Usage.Total, m.Params.Usage.Last)
+			if !bill.add(m.Params.Usage.Total, m.Params.Usage.Last) {
+				wrong("it didn't report all the token counts needed to check the limit")
+				continue
+			}
 			if cost, _ := bill.sum(); cost >= job.Budget {
 				to.TooMuch()
 			}
@@ -395,8 +405,14 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			}
 			if p := m.Params.Turn.Error; !good && p != nil {
 				seen.Result, seen.Why = p.Message, p.why()
+				if string(p.Info) == `"modelNotFound"` && seen.Model != "" {
+					seen.Own = tool.Codex.MissingModel(seen.Model)
+				}
 			}
 			to.Result(good)
+		case slices.Contains(quiet, m.Method):
+		default:
+			to.Tell(tool.Codex.UnknownEvent())
 		}
 	}
 }

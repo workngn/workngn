@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"encoding/json"
 	"time"
 
 	"workbench/internal/prices"
@@ -13,6 +14,13 @@ type tokens struct {
 	Cached int64 `json:"cachedInputTokens"` // the repeated part
 	Kept   int64 `json:"cacheWriteInputTokens"`
 	Output int64 `json:"outputTokens"` // with what the model thinks
+}
+
+// Absent and null counts stay negative. An explicit zero is a valid count.
+func (n *tokens) UnmarshalJSON(data []byte) error {
+	type fields tokens
+	*n = tokens{-1, -1, -1, -1}
+	return json.Unmarshal(data, (*fields)(n))
 }
 
 // bill estimates what a run costs. Codex doesn't say it, so we take its tokens and OpenAI's prices. We know no
@@ -34,12 +42,22 @@ func (b *bill) model(name string) (known bool) {
 	return known
 }
 
+func (n *tokens) complete() bool {
+	return n != nil && min(n.Input, n.Output, n.Kept, n.Cached) >= 0
+}
+
 // before takes the count of the session's earlier runs.
-func (b *bill) before(total tokens) { b.started, b.total = true, total }
+func (b *bill) before(total tokens) {
+	b.started, b.total = true, total
+}
 
 // add counts one request more. The total also has the earlier runs of a session, and it catches a request that
 // we never heard of.
-func (b *bill) add(total, last tokens) {
+func (b *bill) add(total, last *tokens) bool {
+	if !total.complete() || !last.complete() {
+		b.miss()
+		return false
+	}
 	if !b.started {
 		b.started, b.total = true, tokens{total.Input - last.Input, total.Cached - last.Cached, total.Kept - last.Kept, total.Output - last.Output}
 	}
@@ -52,8 +70,9 @@ func (b *bill) add(total, last tokens) {
 		b.unclear = true
 	}
 	b.used.Add(tool.Tokens{Input: used.Input, Cached: cached, Output: used.Output})
-	b.total = total
+	b.total = *total
 	b.cost += b.price.Cost(prices.Tokens{Input: max(used.Input, 0), Remembered: max(used.Remembered, 0), Output: max(used.Output, 0)})
+	return true
 }
 
 // miss notes that Codex may not have counted a request.

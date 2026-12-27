@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCopy } from "./CopyLink";
+import { inviteLifetime } from "./confirmationWords";
 import { Button, Card, Field, Note } from "./design";
 import { limitInput } from "./excess";
 import {
   createInvitations,
   type InvitationList,
   inviteLink,
+  isLocal,
   type NewInvitation,
-  opensOnlyHere,
 } from "./invitations";
 import type { Live } from "./live";
 import { localFormat } from "./localTime";
@@ -138,10 +139,7 @@ export function InvitePeople(props: Props) {
           "Invite people"
         )}
       </h2>
-      <p>
-        Anyone who has the link can join as a member. A link works for 7 days,
-        and you can cancel it at any time.
-      </p>
+      <p>Anyone who has the link can join as a member. {inviteLifetime}</p>
       <OnlyHere />
       <form onFocus={() => setExpanded(true)} onSubmit={submit}>
         <Welcome
@@ -216,10 +214,6 @@ export const OnlyHere = () =>
       first.
     </Note>
   );
-
-/** Whether nobody on another computer can open this address. */
-export const isLocal = () =>
-  typeof window !== "undefined" && opensOnlyHere(window.location.hostname);
 
 /** Where whoever invites writes to the people who will open the link. */
 export const Welcome = ({

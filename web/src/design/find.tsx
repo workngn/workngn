@@ -1,4 +1,5 @@
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { count, numberText } from "../numbers";
 import { Button, Field, forSearch } from "./parts";
 
 /** From this many rows on, a list has a field to search it. */
@@ -17,15 +18,15 @@ export type RowWords = readonly [one: string, many: string];
 
 /** The line below the filters of a list. "all" is how many rows there are without them. */
 export function foundWords(
-  count: number,
+  shown: number,
   [one, many]: RowWords,
   filtered: boolean,
   all?: number,
 ) {
-  if (count === 0) return filtered ? `No ${many} found.` : "";
+  if (shown === 0) return filtered ? `No ${many} found.` : "";
   if (filtered && all !== undefined)
-    return `${count} of ${all} ${all === 1 ? one : many}`;
-  return `${count} ${count === 1 ? one : many}`;
+    return `${numberText(shown)} of ${count(all, one, many)}`;
+  return count(shown, one, many);
 }
 
 /**

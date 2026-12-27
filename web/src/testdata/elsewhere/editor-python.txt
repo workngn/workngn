@@ -1,0 +1,2 @@
+def load_order(row_id):
+    return order_cache[row_id]

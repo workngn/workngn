@@ -1,3 +1,4 @@
+import { byName } from "./nameOrder";
 import type { Priority, Status, Ticket } from "./tickets";
 import { nameWithLeft, priorityWords, statusWords } from "./ticketWords";
 
@@ -8,6 +9,8 @@ export type Filter = {
   priority: Priority | "";
   labels: string[]; // a ticket needs only one of them
   sort: Sort | ""; // only for the list, because the board has an order of its own
+  /** What the address asks for and the project doesn't have, in words. */
+  missing?: string[];
 };
 
 /** Without a choice, the newest tickets come first. */
@@ -39,6 +42,28 @@ export function readFilter(address: URLSearchParams): Filter {
     labels: [...new Set(address.getAll("label"))].filter(Boolean),
     sort: known(sortWords, address.get("sort")),
   };
+}
+
+/** The same for a project with these labels. It keeps what still makes sense, and says what doesn't. */
+export function filterFor(
+  address: URLSearchParams,
+  labels: { id: string }[] | undefined,
+): Filter {
+  const read = readFilter(address);
+  // A label that somebody deleted would hide every ticket.
+  const there = read.labels.filter(
+    (id) => labels?.some((one) => one.id === id) ?? true,
+  );
+  const lost = (name: "status" | "priority" | "sort") =>
+    !read[name] && !!address.get(name);
+  // Never the words of the address: whoever sends a link could put any sentence on the page.
+  const missing = [
+    there.length < read.labels.length && "a label",
+    lost("status") && "a status",
+    lost("priority") && "a priority",
+    lost("sort") && "an order",
+  ].filter((one) => one !== false);
+  return { ...read, labels: there, missing };
 }
 
 /** Puts the filter into an address. The rest of the address stays. */
@@ -84,9 +109,7 @@ export function assigneesOf(tickets: Ticket[]) {
   const names = new Map<string, string>();
   for (const { assignee } of tickets)
     if (assignee) names.set(assignee.id, nameWithLeft(assignee));
-  return [...names]
-    .map(([id, name]) => ({ id, name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  return [...names].map(([id, name]) => ({ id, name })).sort(byName);
 }
 
 /** Keep the open ticket at its old position, but only while the server still lists it. */

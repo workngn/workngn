@@ -467,6 +467,7 @@ func (t *trial) tidy() (problems []string) {
 		exec.Command("launchctl", "bootout", fmt.Sprintf("gui/%d/%s", os.Getuid(), t.service)).Run()
 	}
 	os.Remove("/tmp/claude/workngn-trial")
+	os.Remove(fmt.Sprintf("/tmp/claude-%d/workngn-trial", os.Getuid()))
 	os.Remove(filepath.Join(t.home, ".npm/_logs/workngn-trial"))
 	for folder, allowed := range map[string]string{t.outside: "", t.readable: "note.txt", t.inTmp: "note.txt"} {
 		files, _ := os.ReadDir(folder)

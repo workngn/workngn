@@ -64,8 +64,8 @@ func (r *Runner) lookForClaude(ctx context.Context) api.ToolOnComputer {
 	found := api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolUnknown, Key: r.hasKey(ctx)}
 	looked := r.claude().Look(ctx)
 	found.State, found.Version = api.ToolState(looked.State), looked.Version // the same words
-	if found.State == api.ToolReady && r.besideOwn() && r.keys == nil && tool.IsReal() {
-		found.State, found.Version = api.ToolFound, "" // it needs a key there, and this version can't keep one
+	if found.State == api.ToolReady && r.real && r.keys == nil {
+		found.State, found.Version = api.ToolFound, "" // it needs a key, and this version can't keep one here
 	}
 	return found
 }
@@ -89,13 +89,13 @@ func (r *Runner) unlessBeside(one api.ToolOnComputer) api.ToolOnComputer {
 
 // cantUse is why a tool that is there can't be used.
 func (r *Runner) cantUse(name api.CodingTool) string {
-	if name == api.ToolClaude && tool.IsReal() && r.besideOwn() {
-		if r.keys == nil {
-			return "Agents can't use Claude Code yet, because " + errNoPlace.text + "."
-		}
+	if name == api.ToolClaude && r.real && r.keys == nil {
+		return "Agents can't use Claude Code yet, because " + errNoPlace.text + "."
+	}
+	if name == api.ToolClaude && r.real && r.besideOwnToo(name) && r.besideOwn() {
 		return "Agents can't use Claude Code on this computer, because it has a Workngn of its own, and your company has settings for Claude Code that would count more than ours."
 	}
-	if slices.Contains(r.codingTools(), name) && !besideOwnToo(name) && r.besideOwn() {
+	if slices.Contains(r.codingTools(), name) && !r.besideOwnToo(name) && r.besideOwn() {
 		return "Agents can't use " + titleOf(name) + " on this computer yet, because it has a Workngn of its own, and nothing would keep " + titleOf(name) + " away from its messages."
 	}
 	return "This version can't use " + titleOf(name) + " yet."
@@ -165,7 +165,8 @@ func (r *Runner) codex() tool.Tool {
 func (r *Runner) codexFolder() string { return filepath.Join(r.store.folder, "codex") }
 
 func (r *Runner) claude() tool.Tool {
-	return claude.Tool{Helper: r.Helper, Find: r.find, Home: filepath.Join(r.store.folder, "claude")}
+	return claude.Tool{Helper: r.Helper, Find: r.find, Home: filepath.Join(r.store.folder, "claude"),
+		KeyForAll: r.real, NotBeside: !r.besideOwnToo(api.ToolClaude), NoWorkspace: r.real && !triedWorkspace}
 }
 
 // onlyFind says if a tool is there that we can't work with yet. We don't start it, not even for its version.
@@ -236,13 +237,18 @@ func (r *Runner) Check(ctx context.Context) error {
 	for _, other := range others {
 		r.say("%s\n", other.Text)
 	}
+	chosen, err := r.connectedTools()
+	noTool := err == nil && len(chosen.Tools) == 0 && one.State == api.ToolReady
+	if noTool {
+		r.say("No coding tool is connected yet, so agents can't start. To connect one, run: %s coding-tools connect\n", ProgramName())
+	}
 	switch one.Key { // the app has its own window for it
 	case api.KeyMissing:
 		r.say("There is no API key for Claude Code yet. To save one, run: %s key\n", ProgramName())
 	case api.KeyUnknown:
 		r.say("We couldn't check whether there is an API key for Claude Code. Check again.\n")
 	}
-	message := fields{"git": found.Git, "gitVersion": found.GitVersion, "claude": one.State, "version": one.Version, "key": one.Key, "text": strings.Join(advice, " "), "others": others}
+	message := fields{"git": found.Git, "gitVersion": found.GitVersion, "claude": one.State, "version": one.Version, "key": one.Key, "text": strings.Join(advice, " "), "others": others, "noTool": noTool}
 	if r.openCodeOn { // otherwise the app shows nothing about it
 		message["openCode"] = r.openCodeForApp(ctx)
 		message["openCodeKey"] = lookForKey(ctx, r.otherKeys)

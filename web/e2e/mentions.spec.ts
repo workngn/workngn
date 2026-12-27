@@ -192,3 +192,77 @@ test("typing the channel mention by hand asks before sending", async ({
   await ana.button("Keep writing").click();
   await expect(ana.writeBox).toHaveValue("Hello <@channel>");
 });
+
+test("names typed in full by hand count like chosen ones", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  const { page, writeBox } = ana;
+  await writeBox.pressSequentially("@channel the oven is off until noon");
+  await writeBox.press("Enter");
+  // Faster than the page, which only now learns who is here.
+  await expect(ana.button("Keep writing")).toBeFocused();
+  await ana.button("Tell everyone").click();
+  await expect(name(bo, "@channel")).toHaveClass(/w-mention-everyone/);
+  await writeBox.pressSequentially("@bo, typed by hand");
+  await expect(told(ana, "This tells Bo.")).toBeVisible();
+  await writeBox.press("Enter");
+  await expect(name(bo, "@Bo")).toHaveClass(/w-mention-me/);
+  await expect(bo.page.getByRole("link", { name: /^Inbox 2/ })).toBeVisible();
+
+  // In a thread, and when a message is edited.
+  const row = page.locator(".message", { hasText: "typed by hand" });
+  await row.hover();
+  await row.getByRole("link", { name: "Reply", exact: true }).click();
+  const reply = page.getByRole("textbox", { name: "Reply", exact: true });
+  await reply.pressSequentially("Did you see it, @Bo?");
+  await expect(told(ana, "This tells Bo.")).toBeVisible();
+  await reply.press("Enter");
+  await expect(
+    page.getByRole("complementary").locator(".w-mention", { hasText: "@Bo" }),
+  ).toHaveCount(2);
+  await ana.say("Thanks");
+  const thanks = page.locator(".message", { hasText: "Thanks" });
+  await thanks.hover();
+  await thanks.getByRole("button", { name: "Edit" }).click();
+  const edit = page.getByLabel("Edit message");
+  await edit.pressSequentially(" @Bo!");
+  await expect(told(ana, "This tells Bo.")).toBeVisible();
+  await edit.press("Enter");
+  await expect(thanks.locator(".w-mention")).toHaveText("@Bo");
+});
+
+test("a name that can mean two people tells nobody, and the page says so", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await ana.page.route("**/members", async (route) => {
+    const response = await route.fetch();
+    const { members } = await response.json();
+    const bo = members.find((one: { name: string }) => one.name === "Bo");
+    members.push({ ...bo, id: crypto.randomUUID(), name: "Bo Larsen" });
+    await route.fulfill({ response, json: { members } });
+  });
+  await ana.page.reload();
+  await ana.writeBox.pressSequentially("@Bo hello");
+  await expect(
+    told(
+      ana,
+      '@Bo tells nobody yet. To tell somebody, choose the name from the list after "@".',
+    ),
+  ).toBeVisible();
+  await ana.page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("if the page can't learn who is meant, it says so before it sends", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.page.route("**/members", (route) => route.abort());
+  await ana.page.reload();
+  await ana.writeBox.fill("@channel lunch");
+  await ana.writeBox.press("Enter");
+  await expect(ana.page.getByRole("alert")).toContainText("Nothing was sent.");
+  await expect(ana.writeBox).toHaveValue("@channel lunch");
+  await ana.writeBox.press("Enter");
+  await bo.sees("@channel lunch");
+  await expect(name(bo, "@channel")).toHaveCount(0);
+});

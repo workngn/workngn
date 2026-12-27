@@ -1,6 +1,6 @@
 import { mayDoWords, moved, movedWords } from "./accept";
 import { type Agent, usableAgents } from "./agents";
-import { type Computer, toolNames } from "./computers";
+import { type CodingTool, type Computer, toolNames } from "./computers";
 import type { Message } from "./messages";
 import { nameInList } from "./people";
 import { pausedWords } from "./questions";
@@ -10,6 +10,7 @@ import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import type { AgentText, Preview, Run, Status } from "./tickets";
 import { ticketPath } from "./ticketWords";
+import { unsupportedTools } from "./toolsOfAgent";
 
 /** What people read before an agent starts: on whose computer, and what it may cost at most. */
 export function startWords(preview: Preview, ticket: string): string {
@@ -95,8 +96,15 @@ export function workspaceWords(preview: Preview): string {
   return `${preview.agentName} can also read ${own ? `#${own}, ` : ""}all public channels and their tickets, comment on this ticket, create up to 10 tickets and suggest up to 10 changes to other tickets.`;
 }
 
-/** Which connected tools and programs it can use. Empty if there is none. */
-export function toolWords({ tools }: AgentText): string {
+/** Which connected tools and programs it can use, or why not. Empty if it has none. */
+export function toolWords(
+  { tools, toolsLeftOut }: AgentText,
+  tool: CodingTool = "claude",
+): string {
+  if (tool !== "claude")
+    return tools || toolsLeftOut ? unsupportedTools(tool) : "";
+  if (toolsLeftOut)
+    return "It has connected tools, but can't use them here: they don't work on tickets in private channels.";
   const connected = (tools ?? []).filter(
     (one) => !one.program && !one.needsOwner,
   );
@@ -118,6 +126,30 @@ export function toolWords({ tools }: AgentText): string {
       `${names(broken)} ${broken.length === 1 ? "doesn't" : "don't"} work until an owner of the workspace puts ${broken.length === 1 ? "it" : "them"} right under Connected tools. The agent works without ${broken.length === 1 ? "it" : "them"}.`,
     );
   return words.join(" ");
+}
+
+/**
+ * What it can use besides the ticket, and its text without what it doesn't get. The real Claude Code gets no tools for
+ * the workspace and no connected ones yet, see triedWorkspace in the runner's real.go. Only a runner that starts the
+ * real one has a place for its key, so the pretend one says "unsupported".
+ */
+export function reach(
+  preview: Preview,
+  computers: Computer[],
+): { words: string[]; text: AgentText } {
+  const { start, text, agentName, computerName } = preview;
+  const computer = computers.find((one) => one.id === start.computerId);
+  const tool = start.tool ?? "claude";
+  const { tools, ...rest } = text;
+  if (tool !== "claude" || !unsupportedTools(tool, computer))
+    return {
+      words: [workspaceWords(preview), toolWords(text, tool)].filter(Boolean),
+      text: tool === "claude" ? text : rest,
+    };
+  const not = `On ${computerName}, ${agentName} can't search the workspace, create tickets or use connected tools yet.`;
+  const words = start.workspace || tools ? [not] : [];
+  if (text.toolsLeftOut) words.push(toolWords(text));
+  return { words, text: rest };
 }
 
 /** What a linked ticket is to the agent's one. */

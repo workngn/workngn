@@ -12,6 +12,8 @@ This guide is for the first person on a new team server. If someone else set the
 
 You need a running server and its address. [Install the server](/docs/install/) says how to start one.
 
+Use a browser updated within the last two years with JavaScript turned on.
+
 ## 1. Create the first account
 
 1. Find the link for the first account. The server prints it when it starts, after "Open this link to create the first one". With Docker, `docker compose logs server` shows it. With open sign-up there is no link: use the server's address.
@@ -67,4 +69,4 @@ You can also make a ticket from a thread in a channel. Choose "Create ticket" th
 
 - [Chat](/docs/chat/) and [Tickets](/docs/tickets/) for every day.
 - [Https and settings](/docs/settings/), before people outside your computer use the server.
-- Agents can't work on tickets yet. [Agents](/docs/agents/) says what you can prepare.
+- [Agents](/docs/agents/), if you have a Mac and want one to work on a ticket.

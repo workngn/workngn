@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -134,6 +135,7 @@ func serveUpdate(t *testing.T, address string) {
 			fmt.Println(name)
 		}
 		<-release
+		maps.Copy(w.Header(), reply.Header())
 		w.WriteHeader(reply.Code)
 		w.Write(reply.Body.Bytes())
 	})}

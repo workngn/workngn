@@ -380,8 +380,9 @@ func (b *browser) watch(workspace, after string) *livePage {
 func (p *livePage) read() (update api.LiveUpdate, err error) {
 	ctx, cancel := context.WithTimeout(p.t.Context(), 10*time.Second)
 	defer cancel()
-	_, data, err := p.conn.Read(ctx)
+	kind, data, err := p.conn.Read(ctx)
 	if err == nil {
+		checkNews(p.t, "GET /api/v1/workspaces/{workspaceId}/live", kind, data)
 		err = json.Unmarshal(data, &update)
 	}
 	return update, err

@@ -26,7 +26,6 @@ import {
   SideList,
   Wordmark,
 } from "./design";
-import { exampleName } from "./ExamplePage";
 import { loadHealth } from "./health";
 import { oldSince, oldText, watchOld } from "./lastSeen";
 import { namedPlace, newsOf } from "./menuFacts";
@@ -37,7 +36,7 @@ import { SideLink } from "./SideLink";
 import type { Account, Session } from "./session";
 import { useHealth } from "./useHealth";
 import { createVersionNotice, staleText, watchStale } from "./versionNotice";
-import type { Workspace } from "./workspaces";
+import { exampleName, type Workspace } from "./workspaces";
 
 // Moving between workspaces can mount a new frame without reloading the page.
 const notice = createVersionNotice();
@@ -188,7 +187,7 @@ export function Frame(props: Props) {
     };
   }, [menuOpen, setMenuOpen, closeMenu]);
   // Choosing a place closes the menu.
-  const { key: visit, pathname } = useLocation();
+  const { key: visit, pathname, state } = useLocation();
   const navigation = useNavigationType();
   const chosen = useRef(false);
   useEffect(() => {
@@ -205,7 +204,9 @@ export function Frame(props: Props) {
   useNewPage("inside");
   // biome-ignore lint/correctness/useExhaustiveDependencies: every visit can come from a link
   useEffect(() => {
-    if (!chosen.current) return;
+    // A project can lead on to its board at once. That second visit would take the focus away again.
+    const ledOn = navigation === "REPLACE" && state?.ledOn === true;
+    if (!chosen.current && !ledOn) return;
     chosen.current = false;
     return focusOnTitle();
   }, [visit]);

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"workbench/internal/computers"
+	"workbench/internal/members"
 )
 
 // ErrWrongName protects a workspace from an owner who means another one.
@@ -121,7 +122,7 @@ func (s *Service) ListDeleted(ctx context.Context, userID string) ([]Deleted, er
 
 // Restore brings a workspace back, with everybody who was in it until the end. Only its owners can.
 func (s *Service) Restore(ctx context.Context, workspaceID, userID string) (Workspace, error) {
-	id := cleanID(workspaceID)
+	id := members.CleanID(workspaceID)
 	if id == "" {
 		return Workspace{}, ErrNotFound
 	}

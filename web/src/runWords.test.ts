@@ -144,6 +144,20 @@ test("a new reason for waiting is said once, and one that was only loaded never"
   expect(hear("it waits", "for its turn")).toBe("it waits for its turn");
 });
 
+test("a decision about a run is said once, also after a lost connection", () => {
+  let known: Parameters<typeof nextNews>[0];
+  const hear = (state: string, decision?: string) => {
+    const next = nextNews(known, state, undefined, decision);
+    known = next.known;
+    return next.say;
+  };
+  expect(hear("it asks", "")).toBeUndefined();
+  expect(hear("nobody knows")).toBe("nobody knows");
+  expect(hear("it asks", "Ana answered.")).toBe("it asks. Ana answered.");
+  expect(hear("it works", "Ana answered.")).toBe("it works");
+  expect(hear("it asks", "")).toBe("it asks");
+});
+
 test("a run over the day's cost limit says when it goes on", () => {
   const until = new Date(2026, 11, 25);
   const paused = { ...run, pausedUntil: until.toISOString() };

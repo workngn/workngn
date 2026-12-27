@@ -7,9 +7,11 @@ import {
 } from "react";
 import {
   Link,
+  Navigate,
   useLocation,
   useMatch,
   useNavigate,
+  useNavigationType,
   useOutlet,
   useParams,
 } from "react-router";
@@ -50,7 +52,12 @@ import {
   type Typed,
 } from "./projectChanges";
 import { projectPrefix } from "./projectPrefix";
-import type { Project, ProjectList, Projects } from "./projects";
+import {
+  homeOf,
+  type Project,
+  type ProjectList,
+  type Projects,
+} from "./projects";
 import { RowLink } from "./RowLink";
 import type { Owner } from "./remembered";
 import { ProjectLabels } from "./TicketLabels";
@@ -60,7 +67,7 @@ import type { Tickets } from "./tickets";
 import { useAlone } from "./useAlone";
 import { useOpen } from "./useOpen";
 import { useSubmit } from "./useSubmit";
-import { ViewSwitch } from "./ViewSwitch";
+import { prefersBoard, ViewSwitch } from "./ViewSwitch";
 import { WorkspaceTitle } from "./WorkspaceTitle";
 import "./projects.css";
 
@@ -75,8 +82,8 @@ type Props = {
 const prefixHint =
   "2 to 6 letters from A to Z. Every ticket number starts with it, such as APP-12.";
 
-function projectProblems({ name = "", prefix = "" }: Typed) {
-  const nameError = nameProblem(name);
+function projectProblems({ name, prefix = "" }: Typed) {
+  const nameError = name ? nameProblem(name, "project") : undefined;
   const prefixError =
     prefix && !/^[a-zA-Z]{2,6}$/.test(prefix.trim())
       ? "Use 2 to 6 letters from A to Z."
@@ -195,7 +202,10 @@ function CreateProject(
       name,
       projects.filter((one) => one.id !== last.id),
     );
-  const { nameError, prefixError, invalid } = projectProblems({ name, prefix });
+  const { nameError, prefixError, invalid } = projectProblems({
+    name: typed.name,
+    prefix,
+  });
   const [field, setField] = useState<"channel" | "prefix" | undefined>();
   const { busy, problem, submit, forget } = useSubmit(
     async (text) => {
@@ -382,7 +392,8 @@ type OpenProps = Omit<PageProps, "channels" | "result"> & {
 
 function OpenProject(props: OpenProps) {
   const { base, project, home, api, onSaved, changes } = props;
-  const { search, state } = useLocation();
+  const { pathname, search, state } = useLocation();
+  const navigation = useNavigationType();
   const typed = useSyncExternalStore(changes.subscribe, () =>
     changes.read(project.id),
   );
@@ -411,6 +422,15 @@ function OpenProject(props: OpenProps) {
       <ChannelName channel={home} />
     </Link>
   );
+  const owner = { accountId: props.accountId, workspaceId: props.workspaceId };
+  // Only a link inside the page leads on. Back, a filter and a saved address show the list that they name.
+  if (
+    navigation === "PUSH" &&
+    pathname === address &&
+    !search &&
+    prefersBoard(owner, project.id)
+  )
+    return <Navigate to={`${address}/board`} state={{ ledOn: true }} replace />;
   return (
     <div
       className={
@@ -439,7 +459,7 @@ function OpenProject(props: OpenProps) {
           )}
         </div>
         <div className="project-views">
-          <ViewSwitch address={address} />
+          <ViewSwitch address={address} owner={owner} projectId={project.id} />
           <Link
             className="w-button"
             to={settingsLink}
@@ -674,9 +694,4 @@ function LoadProblem({ result }: Pick<Props, "result">) {
   return (
     <CantShow title="The projects can't be shown" message={result.message} />
   );
-}
-
-/** The project's home, unless the list of channels is a moment behind. */
-export function homeOf(project: Project, channels: Channel[]) {
-  return channels.find((channel) => channel.id === project.homeChannelId);
 }

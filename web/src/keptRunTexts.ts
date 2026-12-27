@@ -1,3 +1,4 @@
+import { createContext } from "react";
 import { type Owner, remembered } from "./remembered";
 
 /** What someone writes about one run, under names such as "whole" or that of a line. */
@@ -62,3 +63,9 @@ export function keepRunTexts(owner: Owner, isKept: () => boolean) {
       ),
   };
 }
+
+export const RunTextsContext = createContext<
+  (runId: string, kind: RunTextKind) => RunTexts
+>((runId, kind) =>
+  keepRunTexts({ accountId: "", workspaceId: "" }, () => false).of(runId, kind),
+);

@@ -15,11 +15,17 @@ export type Reading = {
   file?: number;
   offset: number;
 };
-type Kind = "reading" | "places" | "told" | "folded" | "page" | "unsent";
+type Kind =
+  "reading" | "places" | "told" | "folded" | "boards" | "page" | "unsent";
+
+/** "boards" are the projects that the person looks at as a board. */
+type ListKind = "places" | "told" | "folded" | "boards";
 
 const keyOf = (kind: Kind, { accountId, workspaceId }: Owner, id?: string) =>
   [kind, accountId, workspaceId, ...(id ? [id] : [])].join(".");
-const pattern = /^(?:reading|places|told|folded|page|unsent)\.([^.]*)\.([^.]*)/;
+const pattern =
+  /^(?:reading|places|told|folded|boards|page|unsent)\.([^.]*)\.([^.]*)/;
+const signOut = "workngn-sign-out";
 const before = "workngn-told"; // older versions kept it for everyone together
 
 /** The browser's own stores can be blocked. Then nothing is remembered, except pages in "own". */
@@ -29,6 +35,15 @@ export function createRemembered(
   seen = createLastSeen(),
 ) {
   const own = new Map<string, string>();
+
+  const paused = new Set<string>();
+  const listeners = new Set<() => void>();
+  let failed = false;
+  function failure() {
+    if (failed) return;
+    failed = true;
+    for (const listener of listeners) listener();
+  }
 
   function read(store: () => Storage, key: string): unknown {
     try {
@@ -51,20 +66,53 @@ export function createRemembered(
   }
 
   return {
+    failure,
+    failed: () => failed,
+    onFailure(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    /** The other tabs may still be waiting for the server to tell them. */
+    signedOut(accountId: string) {
+      paused.add(accountId);
+      this.forget((owner) => owner.accountId === accountId);
+      try {
+        lasting().setItem(signOut, accountId);
+        lasting().removeItem(signOut);
+      } catch {
+        // Then the others hear it from the server.
+      }
+    },
+    /** While a person's pages are open. "onSignOut" runs when they sign out in another tab. */
+    watch(accountId: string, onSignOut?: () => void) {
+      paused.delete(accountId);
+      const stopSaving = (event: StorageEvent) => {
+        if (event.key !== signOut || event.newValue !== accountId) return;
+        paused.add(accountId);
+        this.forget((owner) => owner.accountId === accountId);
+        onSignOut?.();
+      };
+      if (typeof window === "undefined" || !window.addEventListener) return;
+      window.addEventListener("storage", stopSaving);
+      return () => window.removeEventListener("storage", stopSaving);
+    },
     /** What this tab showed last. It's never in a store. */
     seen,
     /** A list of IDs that all tabs share. */
-    list(kind: "places" | "told" | "folded", owner: Owner): string[] {
+    list(kind: ListKind, owner: Owner): string[] {
       const found = read(lasting, keyOf(kind, owner));
       return Array.isArray(found)
         ? found.filter((id) => typeof id === "string")
         : [];
     },
-    saveList(kind: "places" | "told" | "folded", owner: Owner, ids: string[]) {
+    saveList(kind: ListKind, owner: Owner, ids: string[]) {
+      if (paused.has(owner.accountId)) return;
       try {
         lasting().setItem(keyOf(kind, owner), JSON.stringify(ids));
       } catch {
-        // Some browsers block storage. Everything works without it.
+        failure();
       }
     },
     reading(owner: Owner, run: string): Reading | null {
@@ -88,13 +136,14 @@ export function createRemembered(
       run: string,
       { read, open, visited, file, offset }: Reading,
     ) {
+      if (paused.has(owner.accountId)) return;
       try {
         lasting().setItem(
           keyOf("reading", owner, run),
           JSON.stringify({ read, open, visited, file, offset }),
         );
       } catch {
-        // The marks still work on this page.
+        failure();
       }
     },
     /** Keeps something for a page of this tab, also after a reload. The page's state gets the ID. */
@@ -103,12 +152,14 @@ export function createRemembered(
       value: unknown,
       id = crypto.getRandomValues(new Uint32Array(3)).join("-"),
     ): string {
+      if (paused.has(owner.accountId)) return id;
       const key = keyOf("page", owner, id);
       try {
         ofTab().setItem(key, JSON.stringify(value));
         own.delete(key);
       } catch {
         own.set(key, JSON.stringify(value));
+        failure();
       }
       return id;
     },
@@ -149,6 +200,7 @@ export function createRemembered(
     unsent: (owner: Owner, part?: "tickets" | "runs") =>
       read(ofTab, keyOf("unsent", owner, part)),
     saveUnsent(owner: Owner, value: unknown, part?: "tickets" | "runs") {
+      if (paused.has(owner.accountId)) return;
       const key = keyOf("unsent", owner, part);
       const save = () => {
         if (value === undefined) ofTab().removeItem(key);
@@ -161,7 +213,9 @@ export function createRemembered(
         try {
           makeRoom();
           save();
-        } catch {}
+        } catch {
+          failure();
+        }
       }
     },
     /** Deletes what belongs to these owners. */

@@ -12,6 +12,7 @@ import (
 )
 
 // An agent gets what its starter saw and nothing else. What someone changes later is hidden everywhere.
+// The public page promises this: the ticket shows which texts the agent got.
 func TestWhatAnAgentGets(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

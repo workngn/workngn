@@ -13,6 +13,7 @@ import (
 	"workbench/internal/workspaces"
 )
 
+// The public page promises this: everybody in the workspace can read an agent's instructions.
 func TestAgentJourney(t *testing.T) {
 	t.Parallel()
 	ana, bo, acme, _ := twoInAcmeWith(t, time.Minute)
@@ -61,6 +62,7 @@ func TestAgentJourney(t *testing.T) {
 	}
 }
 
+// The public page promises this: everybody in the workspace sees who may use an agent.
 func TestSharingJourney(t *testing.T) {
 	t.Parallel()
 	ana, bo, acme, _ := twoInAcmeWith(t, time.Minute)

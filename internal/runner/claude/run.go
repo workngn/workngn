@@ -68,6 +68,15 @@ func (l language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			seen.Ended, seen.Result, seen.Turns = true, last.Result, last.Turns
 		}
 		seen.Did, seen.Why = t.did, why(subtype, apiError)
+		if !good && apiError == "model_not_found" {
+			name := l.job.Model
+			if name == "" {
+				name = seen.Model
+			}
+			if name != "" {
+				seen.Own = tool.Claude.MissingModel(name)
+			}
+		}
 		// Claude Code counts the earlier runs of a session too. If we don't know what they cost, they count
 		// again, so that a day never costs more than we think.
 		if seen.Cost, seen.Spent = cost, cost; l.job.GoesOn && l.job.Spent >= 0 && cost >= l.job.Spent {
@@ -192,6 +201,9 @@ func (l language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			if len(t.left) > 0 { // nobody said that it was refused
 				wrong(lookedOutside)
 			}
+		case m.isQuiet():
+		default:
+			to.Tell(tool.Claude.UnknownEvent())
 		}
 	}
 }

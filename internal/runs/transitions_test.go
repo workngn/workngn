@@ -17,6 +17,7 @@ type outcome struct {
 	unspecified        bool
 }
 
+// The public page promises this: a run that failed, was stopped or was interrupted never starts again by itself.
 func TestRunTransitions(t *testing.T) {
 	// Features 7 and 8. The state is the newest run's. A new waiting run
 	// never replaces the earlier run's history. A refusal includes a Take

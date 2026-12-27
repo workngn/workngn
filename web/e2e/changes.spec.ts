@@ -64,6 +64,7 @@ async function finishedRun(open: Open, laptop: Runner, name = "Paying fails") {
   await connectComputer(ana, laptop);
   await createAgent(ana, "Claude");
   await startProject(ana);
+  await laptop.connectClaude();
   expect(
     await laptop.command("allow", "PAY", laptop.newProject("checkout")),
   ).toContain("Allowed.");

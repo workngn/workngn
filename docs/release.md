@@ -1,6 +1,6 @@
 # Publishing a version
 
-For the owner. A tag makes a **draft** on GitHub with the server, the runner, the Docker image and the desktop apps for the Mac and Linux, which only people who can change the repository see. Nothing is public until you press "Publish release".
+For the owner. A tag makes a **draft** on GitHub with the server, the runner, the Docker image and the desktop apps for the Mac and Linux, which only people who can change the repository see. The version isn't public until you press "Publish release". The tag and the run can be seen before.
 
 Later, [a draft can also come by itself](#a-draft-that-came-by-itself), from a beta that ran for a week. The way with a tag stays, and the first version takes it if there is no beta yet.
 
@@ -23,6 +23,14 @@ Later, [a draft can also come by itself](#a-draft-that-came-by-itself), from a b
 4. The file `0.1.0.md` in [docs/releases](releases/README.md) has the key changes of this version. Somebody picks them from the pull requests since the version before: what people notice, at most seven. Each of them has worked with the real thing, and not only with a pretend one. Its `date` is the day of the release. Without this file, the next step stops. The website doesn't show it before the release is public.
 5. `make check` and `scripts/release.sh 0.1.0` passed on that commit, and you like `bin/release/0.1.0/NOTES.md`. It has the key changes, the longer text and `deploy/notes.md`.
 
+**If `scripts/release.sh` stops,** its last line says why. These need a little more:
+
+- **"must be version …":** install exactly that version. Another one can make other files.
+- **"isn't in this copy" or "there is no commit":** your copy lacks a part of the history. Run `git fetch --tags https://github.com/workngn/workngn.git main`, with `--unshallow` if you cloned only the newest state.
+- **"a database is left":** an earlier run was stopped halfway. If nobody else is running this script, delete the databases that it names.
+- **"already exists" or "is already version":** the number or the commit is taken. A public number is never used again: take the next one.
+- **"the database changes don't fit", or an upgrade that fails:** people would lose something. The team repairs it on `main`, and you begin again with the new commit.
+
 ## Release
 
 1. Make the tag on that commit, and push it. Put the commit's whole number in place of `COMMIT`. The address is written out, because `origin` can be another repository, such as a fork:
@@ -31,9 +39,9 @@ Later, [a draft can also come by itself](#a-draft-that-came-by-itself), from a b
    git fetch https://github.com/workngn/workngn.git main && git tag v0.1.0 COMMIT && git push https://github.com/workngn/workngn.git v0.1.0
    ```
 
-2. Wait for "Release" under [Actions](https://github.com/workngn/workngn/actions). If it stops, the last line says why. Nothing is public then.
+2. Wait for "Release" under [Actions](https://github.com/workngn/workngn/actions). If it stops, the last line says why. The version isn't public then. If it says that GitHub "didn't say" something, press "Re-run failed jobs" later. If a file is missing, unknown or doesn't fit its checksum, don't go on, and let the team look at it.
 
-   Once [signing](#sign-the-mac-app) is on, the run waits for you at "Sign the Mac app". Open the run, press "Review deployments", choose "signing", and press "Approve and deploy". Only do this for a tag that you wanted. If you never do, there is no draft.
+   Once the environment for [signing](#sign-the-mac-app) exists, the run waits for you at "Sign the Mac app", also while signing is still off. Open the run, press "Review deployments", choose "signing", and press "Approve and deploy". Only do this for a tag that you wanted. If you never do, there is no draft.
 3. Open the draft under [Releases](https://github.com/workngn/workngn/releases) and check it, as below.
 4. Compare the files once more, right before the next step: [Nobody changed them](#nobody-changed-them). If this version has [updates for the installed apps](#let-the-apps-update-themselves), add their files now. Then press "Publish release". A second job sends the Docker image to the registry, in a few minutes. Compare the digest that its summary shows, too.
 5. **Only for the first version:** the image starts private. Open the package `workngn` in the organization's packages, choose "Package settings", and make it public. This can't be undone.
@@ -75,6 +83,8 @@ They say that there is no release or no download. The website and its guides are
 | [docs/own-server.md](own-server.md) | The first paragraph, and "This works once version 0.1 is public" in step 1 |
 | [docs/roadmap.md](roadmap.md) | "Where we are" |
 | [SECURITY.md](../SECURITY.md) | Which versions get repairs |
+| [docs/desktop.md](desktop.md) | "There's no public download yet", in the part about macOS |
+| [docs/team-rules.md](team-rules.md) | "There is no release yet" |
 
 ## Check a draft
 
@@ -210,6 +220,8 @@ To try the newest code in the real app, without tools and without a version. "Te
 3. Look whether the draft still has the tag `v0.1.0` and the commit that the issue names. Whoever may write to the repository can change both. Then go on with step 4 of [Release](#release). When you publish, GitHub makes the tag on that commit. "Release" then starts twice: once for the tag, where it builds nothing, and once for the image.
 4. Close the issue.
 
+**There is a draft, but no issue?** Then the last job failed. Run only that one again. **"Make the hidden draft" failed?** Look under Releases first, and delete a draft that it left.
+
 - **You don't want this one?** Delete the draft and close the issue. As long as the issue is open, no other draft of this number is made. If a fault is the reason, first give its issue the label `blocks-release`. Otherwise the same draft comes again the next day.
 - **To stop it,** set `SIGN_STABLE` to `off`. Canary and Beta go on.
 - **To look at once,** an admin presses "Run workflow" at [Stable](https://github.com/workngn/workngn/actions/workflows/stable.yml). It follows the same rules, and nobody can choose a commit or a number.
@@ -301,7 +313,7 @@ Whoever has a canary or a beta keeps it, and nobody can take it from their compu
 
 **A finished version that is still a draft:** delete the draft, and close its issue if it came by itself. If it came from a tag, delete that too, with `git push https://github.com/workngn/workngn.git :v0.1.0` and `git tag -d v0.1.0`. Correct the problem on `main`, and use the same number again.
 
-**A finished version that is public:** people may have it, so **never use its number again**. The files and the tag of a published version can be locked on GitHub, and then nobody can change them. These steps work with and without that lock.
+**A finished version that is public:** people may have it, so **never use its number again**. The files and the tag of a published version can be locked on GitHub, and then nobody can change them. These steps work with and without that lock. If the installed apps already offer it, [take the update back](#let-the-apps-update-themselves) first.
 
 1. Open the release, choose "Edit", and write at the top what is wrong and what people should do.
 2. If it's dangerous, delete the release: `gh release delete v0.1.0 --repo workngn/workngn`. Its page, its notes and its files are gone for good, and the tag stays. Delete the image under the package's versions too, and publish the website again, so that it doesn't offer the version any more.
@@ -318,7 +330,7 @@ Whoever has a canary or a beta keeps it, and nobody can take it from their compu
 
 ## The keys of Beta and Canary
 
-Workngn Beta and Workngn Canary publish themselves, so a job on GitHub signs their updates. **Only the owner makes these two keys, once, alone at their own computer.** Nobody else sees them, and no helper asks for them. They have nothing to do with the key of Workngn, which never goes to GitHub. Until they exist, both apps look for no updates.
+Workngn Beta and Workngn Canary publish themselves, so a job on GitHub will sign their updates. [It doesn't do that yet](desktop.md#updates). **Only the owner makes these two keys, once, alone at their own computer.** Nobody else sees them, and no helper asks for them. They have nothing to do with the key of Workngn, which never goes to GitHub. Until they exist, both apps look for no updates.
 
 **First,** the environments `canary` and `beta` have to exist under "Settings", "Environments" on GitHub, and allow only the branch `main`. Otherwise, a change that nobody has checked could use the key.
 

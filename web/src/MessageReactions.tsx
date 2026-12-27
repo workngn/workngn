@@ -1,9 +1,17 @@
-import { type KeyboardEvent, useContext, useId, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Button, Buttons, Field } from "./design";
 import { onFocusLost } from "./focus";
 import { Say } from "./JustArrived";
 import {
   commonEmoji,
+  plain,
   type Reaction,
   reactionPreview,
   whoReacted,
@@ -33,6 +41,7 @@ export function Reactions(props: Props) {
   const [open, setOpen] = useState(false);
   const names = useId();
   const many = reactions.some(({ people }) => people.length > reactionPreview);
+  const saving = reactions.filter((one) => one.pending).map((one) => one.emoji);
   const look = ({ currentTarget }: { currentTarget: Element }) =>
     setHigh(currentTarget.getBoundingClientRect().top < window.innerHeight / 2);
   return (
@@ -68,6 +77,7 @@ export function Reactions(props: Props) {
         >
           {open ? "Hide names" : many ? "Show all names" : "Show names"}
         </Button>
+        {saving.length > 0 && <Saving emoji={saving.join(" ")} />}
       </div>
       {open && (
         <ul
@@ -85,6 +95,17 @@ export function Reactions(props: Props) {
       )}
     </>
   );
+}
+
+const slow = 1000; // milliseconds. Most choices are saved long before
+
+function Saving({ emoji }: { emoji: string }) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), slow);
+    return () => clearTimeout(timer);
+  }, []);
+  return <output>{late && `Saving ${emoji}…`}</output>;
 }
 
 // Below the newest message, the box to write in would cover them.
@@ -164,12 +185,21 @@ export function useReacting(
     setWishes([...sending.current].map(([emoji, one]) => [emoji, one.wanted]));
 
   async function sendLatest(emoji: string, mine: Sending) {
+    // When switching, keep the old choice on the server until the new one sticks.
+    if (!mine.wanted) {
+      const adding = [...sending.current.values()].find((one) => one.wanted);
+      if (adding && !(await adding.done) && !mine.wanted) {
+        sending.current.delete(plain(emoji));
+        show();
+        return false;
+      }
+    }
     for (;;) {
       const { wanted } = mine;
       const result = await send(emoji, wanted);
       // A lost reply can still mean the first choice took effect.
       if (mine.wanted !== wanted) continue;
-      sending.current.delete(emoji);
+      sending.current.delete(plain(emoji));
       show();
       if (!result.ok) setProblem(result.message);
       else if (wanted) say("Reaction added.");
@@ -178,11 +208,12 @@ export function useReacting(
   }
   function react(emoji: string, wanted: boolean): Promise<boolean> {
     setProblem("");
-    let mine = sending.current.get(emoji);
+    const key = plain(emoji);
+    let mine = sending.current.get(key);
     if (mine) mine.wanted = wanted;
     else {
       mine = { wanted, done: Promise.resolve(false) };
-      sending.current.set(emoji, mine);
+      sending.current.set(key, mine);
       mine.done = sendLatest(emoji, mine);
     }
     show();

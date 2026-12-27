@@ -2,14 +2,14 @@
 
 What comes in which order, and why. The [features document](features.md) gives the exact behaviour behind each ID.
 
-**Where we are:** chat and tickets, phases 1 to 3, work. Much of phases 4 to 8 is built, but agents can't work with a real coding tool yet, and there is no release. The [features](https://workngn.ai/features/) on the website say what works today. We don't promise dates.
+**Where we are:** chat and tickets, phases 1 to 3, work. Much of phases 4 to 8 is built, agents work with Claude Code on a Mac, and there is no release yet. The [features](https://workngn.ai/features/) on the website say what works today. We don't promise dates.
 
 ## How to read this
 
 - **ID** is permanent. Issues and pull requests use it.
 - **Needs** lists the features that must exist first. A feature also assumes that earlier phases are finished.
 - **Size** counts reviewable changes, each about 400 lines: **S** is 1, **M** is 2 or 3, **L** is 4 to 6. These are first guesses, corrected when each phase is designed.
-- Phases 0 to 8 are the first version. Phases 9 to 13 are direction, not commitment, and real use should reorder them.
+- Phases 0 to 8 are the first version, with Claude Code as the only coding tool. F6.2 and F6.3 come after it. Phases 9 to 13 are direction, not commitment, and real use should reorder them.
 
 ## The phases
 

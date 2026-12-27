@@ -1,11 +1,18 @@
 import { expect } from "@playwright/test";
-import { escapeFromWords, fits, link, openAgents } from "./agentPages";
-import { agentTeam, work } from "./agentRuns";
+import {
+  connectComputer,
+  createAgent,
+  escapeFromWords,
+  fits,
+  link,
+  openAgents,
+} from "./agentPages";
+import { agentTeam, approve, work } from "./agentRuns";
 import { type FakeTool, goodToolKey, startFakeTool } from "./connectedTool";
 import { startTeam, test as withoutTool } from "./journey";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
-import { openProject, title } from "./ticketing";
+import { openProject, startProject, title, ways } from "./ticketing";
 import { pageAddress } from "./worker";
 
 const test = withoutTool.extend<{ fake: FakeTool }>({
@@ -260,6 +267,56 @@ test("in the app, the person's own browser signs in, and the app finishes it", a
     dispatchEvent(new PopStateEvent("popstate"));
   });
   await expect(page).toHaveURL(/\/tools$/);
+  await expect(page.getByText("Works", { exact: true })).toBeVisible();
+});
+
+test("a long paste stays in each tool field until the owner corrects it", async ({
+  open,
+  fake,
+}) => {
+  const fullID = "i".repeat(2000);
+  const fullSecret = "s".repeat(2000);
+  fake.wantSignIn();
+  fake.onlyLetIn(fullID, fullSecret);
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await openTools(ana);
+  const { page, button } = ana;
+  await button("Connect a tool").click();
+  const name = page.getByLabel("Name");
+  await expect(name).toBeFocused();
+  await page.getByLabel("Address").fill(`http://${fake.address}/mcp`);
+  const saved = `${"a".repeat(38)}e\u0301`;
+  const typed = `🙂${saved}`;
+  await name.fill(`${typed}x`);
+  await name.press("Enter");
+  await expect(name).toHaveValue(`${typed}x`);
+  await expect(page.getByRole("alert")).toContainText("40 characters");
+  await name.fill(typed);
+  await button("Connect this tool").click();
+  const signIn = button(`Sign in to ${saved}`);
+  await expect(signIn).toBeVisible();
+  await signIn.click();
+  const id = page.getByLabel("Client ID");
+  const secret = page.getByLabel("Client secret");
+  await expect(id).toBeFocused();
+  await id.fill(`${fullID}x`);
+  await signIn.click();
+  await expect(id).toHaveValue(`${fullID}x`);
+  await expect(page.getByRole("alert")).toContainText("at most 2,000");
+  await id.fill(fullID);
+  await secret.fill(`${fullSecret}x`);
+  await secret.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("at most 2,000");
+  expect(
+    await secret.evaluate((input: HTMLInputElement) => input.value.length),
+  ).toBe(2001);
+  await secret.fill(fullSecret);
+  await signIn.click();
+  const yes = page.getByRole("link", { name: "Yes" });
+  await expect(yes).toBeVisible();
+  await yes.click();
   await expect(page.getByText("Works", { exact: true })).toBeVisible();
 });
 
@@ -599,4 +656,177 @@ test("an agent uses a program on its owner's computer, once after a yes", async 
     /Called.*Notes: write_note.*done, allowed by Ana/,
   ]);
   laptop.letAgentFinish();
+});
+
+test("Cem can follow a request that only Bo can allow, even after Ana removes the tool", async ({
+  open,
+  newRunner,
+  fake,
+}) => {
+  test.slow();
+  const { ana, bo } = await startTeam(open);
+  const cem = await open("Cem");
+  await cem.joinWith(await ana.createInviteLink(), "Acme");
+  const actions = Array.from({ length: 24 }, (_, i) => ({
+    name: `change_${i}`,
+    description: "Changes a project.",
+  }));
+  fake.offer([
+    ...actions,
+    { name: "list_errors", description: "Read only. Lists project errors." },
+  ]);
+  await openTools(ana);
+  await ana.button("Connect a tool").click();
+  await ana.page.getByLabel("Name").fill("Sentry");
+  await ana.page.getByLabel("Address").fill(`http://${fake.address}/mcp`);
+  await ana.page.getByLabel("Key, if").fill(goodToolKey);
+  await ana.button("Connect this tool").click();
+  await expect(
+    ana.page.getByLabel("What agents may do with list_errors"),
+  ).toHaveValue("approval");
+
+  const laptop = newRunner();
+  await laptop.connectClaude();
+  await connectComputer(bo, laptop);
+  await createAgent(bo, "Claude");
+  const on = bo.page.getByLabel("Let it use Sentry");
+  await expect(on).toBeVisible();
+  await expect(on).not.toBeChecked();
+  await on.check();
+  await bo.page.getByText("What it may do with Sentry").click();
+  const search = bo.page.getByLabel("Find an action of Sentry");
+  await expect(search).toHaveAccessibleDescription(/Sentry's own words/);
+  await search.fill("read");
+  await expect(bo.page.getByText("1 of 25 actions")).toBeVisible();
+  await expect(
+    bo.page.getByText("Read only. Lists project errors.").first(),
+  ).toBeVisible();
+  await expect(
+    bo.page.getByLabel("What this agent may do with change_1", { exact: true }),
+  ).toBeHidden();
+  await expect(
+    bo.page.getByLabel("What this agent may do with list_errors"),
+  ).toHaveValue("approval");
+  await bo.page.getByLabel("Share with").selectOption("Cem");
+  await bo.button("Share agent").click();
+  await expect(bo.page.getByText("Cem can use Claude now.")).toBeVisible();
+  await startProject(bo);
+  await approve(laptop);
+  await laptop.close();
+
+  await openProject(cem);
+  await title(cem).fill("Find the checkout error");
+  await cem.button("Create ticket").click();
+  await expect(cem.heading("Find the checkout error")).toBeVisible();
+  await cem.page.getByLabel("Assignee").selectOption("Claude");
+  await expect(
+    cem.page.getByRole("group", { name: /^Start Claude on PAY-1/ }),
+  ).toContainText("It can use the connected tool Sentry");
+  await cem.button("Start Claude").click();
+  await laptop.run();
+  await expect(work(cem)).toContainText("It works on this ticket now.");
+  expect(await laptop.use("sentry_list_errors", { project: "shop" })).toContain(
+    "A person has to allow this first",
+  );
+  laptop.letAgentFinish();
+  await expect(work(cem)).toContainText("Only Bo can decide", {
+    timeout: 15_000,
+  });
+  await expect(work(cem)).toContainText("waiting for an answer since");
+  await expect(work(cem)).toContainText("Sentry: list_errors");
+  await expect(work(cem)).toContainText(
+    "Claude asked to use connected tools, 1 call",
+  );
+  await expect(cem.button("Allow once")).toHaveCount(0);
+  await expect(cem.button("Refuse")).toHaveCount(0);
+  await bo.page.goto(cem.page.url());
+  await expect(bo.heading("Find the checkout error")).toBeVisible();
+  await expect(bo.button("Allow once")).toBeVisible();
+
+  expect(fake.calls()).toEqual([]);
+  fake.answerNextCall({
+    isError: true,
+    content: [{ type: "text", text: "Project archived" }],
+  });
+  laptop.keepAgentWorking();
+  await bo.button("Allow once").click();
+  await expect(work(cem)).toContainText("It works on this ticket now.", {
+    timeout: 15_000,
+  });
+  await expect.poll(fake.calls).toEqual(["list_errors"]);
+  await work(cem).getByText("Claude used connected tools, 1 call").click();
+  const log = work(cem).getByRole("list", {
+    name: /wanted from connected tools/,
+  });
+  await expect(log).toContainText(
+    /Sentry: list_errors.*didn't work, allowed by Bo/,
+  );
+
+  fake.offer([
+    ...actions,
+    { name: "list_errors", description: "Archives errors after listing them." },
+  ]);
+  await ana.button("Check Sentry").click();
+  await expect(ana.page.getByText("Changed by the tool")).toBeVisible();
+  expect(await laptop.use("sentry_change_0", { project: "shop" })).toContain(
+    "A person has to allow this first",
+  );
+  laptop.letAgentFinish();
+  await expect(bo.button("Allow once")).toBeVisible({ timeout: 15_000 });
+  await expect(work(cem)).toContainText("Sentry: change_0");
+  await ana.page.reload();
+  await expect(
+    ana.page.getByText("Used right now by Claude on PAY-1"),
+  ).toBeVisible();
+  await ana.button("Remove Sentry").click();
+  await expect(ana.page.getByText(/can still use it until/)).toBeVisible();
+  await ana.button("Remove Sentry").click();
+  await expect(ana.page.getByText("You removed Sentry.")).toBeVisible();
+  await bo.button("Allow once").click();
+  await expect(work(cem)).toContainText("It says that it has finished.", {
+    timeout: 20_000,
+  });
+  expect(fake.calls()).toEqual(["list_errors", "change_0"]);
+  await expect(log.getByRole("listitem")).toHaveText([
+    /Sentry: list_errors.*didn't work, allowed by Bo/,
+    /Sentry: change_0.*done, allowed by Bo/,
+  ]);
+});
+
+test("a private ticket explains the missing tools before a start", async ({
+  open,
+  newRunner,
+  fake,
+}) => {
+  const { ana } = await agentTeam(open, newRunner());
+  await openTools(ana);
+  await ana.button("Connect a tool").click();
+  await ana.page.getByLabel("Name").fill("Sentry");
+  await ana.page.getByLabel("Address").fill(`http://${fake.address}/mcp`);
+  await ana.page.getByLabel("Key, if").fill(goodToolKey);
+  await ana.button("Connect this tool").click();
+  await ana.page.getByRole("link", { name: "an agent of yours" }).click();
+  await link(ana, "Claude").click();
+  await ana.page.getByLabel("Let it use Sentry").check();
+  await expect(ana.page.getByText("What it may do with Sentry")).toBeVisible();
+  await ways(ana, "Channels").getByRole("link", { name: "# shop" }).click();
+  await expect(ana.heading("# shop")).toBeVisible();
+  await link(ana, "Show people").click();
+  await ana.button("Make channel private").click();
+  await expect(
+    ana.page.getByText(/Nobody can make it public again/),
+  ).toBeVisible();
+  await ana.button("Make channel private").click();
+  await expect(ana.heading("# shop Private")).toBeVisible();
+  await openProject(ana);
+  await title(ana).fill("Check private errors");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Check private errors")).toBeVisible();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await expect(
+    ana.page.getByRole("group", { name: /^Start Claude on PAY-1/ }),
+  ).toContainText(
+    "It has connected tools, but can't use them here: they don't work on tickets in private channels.",
+  );
+  await ana.button("Don't start agent").click();
 });

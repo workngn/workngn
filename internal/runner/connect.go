@@ -18,6 +18,7 @@ import (
 	"workbench/internal/buildinfo"
 	"workbench/internal/prices"
 	"workbench/internal/runner/apikey"
+	"workbench/internal/runner/keychain"
 	"workbench/internal/runner/tool"
 	"workbench/internal/visible"
 )
@@ -43,7 +44,9 @@ type Runner struct {
 	checked time.Time                         // when keepTools last looked
 
 	wake      chan struct{} // the server has something to do for us
-	keys      apikey.Place  // where the person's API key lies. Nil until there is a real place
+	begins    chan struct{} // a run begins, so the page should know the programs of now
+	real      bool          // this program starts the real Claude Code, and no pretend one
+	keys      apikey.Place  // where the person's API key lies. Nil if this program can't keep one
 	otherKeys apikey.Place  // where their key of OpenAI or Google lies, for OpenCode. Nil too
 	kimiKeys  apikey.Place  // where their key of Moonshot AI lies, for Kimi. Nil too
 	usedKeys  *usedKeys
@@ -83,11 +86,15 @@ func New(in io.Reader, out io.Writer) (*Runner, error) {
 	if err != nil {
 		return nil, fmt.Errorf("can't find your home folder. Check your account's home folder")
 	}
-	return &Runner{
+	r := &Runner{
 		usedKeys: &usedKeys{}, codexOn: tool.CodexIsOn(), kimiOn: tool.KimiIsOn(), openCodeOn: tool.OpenCodeIsOn(),
 		store: store{filepath.Join(folder, settingsFolder())}, home: home, apps: appFolders(home), in: in, out: out,
-		every: 2 * time.Second, tries: 15, limit: 10 * time.Second, find: exec.LookPath, wake: make(chan struct{}, 1), Timing: normal,
-	}, nil
+		every: 2 * time.Second, tries: 15, limit: 10 * time.Second, find: exec.LookPath, wake: make(chan struct{}, 1), begins: make(chan struct{}, 1), Timing: normal,
+	}
+	if r.real = tool.IsReal(); r.real { // no other program has a use for a key
+		r.keys = keychain.New(ProgramName())
+	}
+	return r, nil
 }
 
 // Status says where this computer belongs.
@@ -301,7 +308,7 @@ func (r *Runner) finish(ctx context.Context, server server, computer saved) (*sa
 // say writes a sentence for a person. The app gets messages instead, see tell.
 func (r *Runner) say(format string, args ...any) {
 	if r.app == nil {
-		fmt.Fprintf(r.out, format, args...)
+		fmt.Fprint(r.out, displayed(r.out, fmt.Sprintf(format, args...)))
 	}
 }
 

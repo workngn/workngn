@@ -1,8 +1,9 @@
 import { type Agent, usableAgents } from "./agents";
+import type { AnswerResult } from "./asking";
 import { nameInList } from "./people";
 import type { Run, Ticket, Work } from "./tickets";
 
-export type AcceptResult = { ok: true } | { ok: false; message: string };
+export type AcceptResult = AnswerResult;
 
 /** Whether the result of this run waits for someone's decision. The server checks it too. */
 export const waitsForDecision = (
@@ -156,3 +157,7 @@ export function whereWords(run: Run, me: string): string {
       : "To merge it, do this in the project's folder there:";
   return `${place} ${who}`;
 }
+
+/** Comments help as long as the agent could still get them. */
+export const canTalk = (run: Run, newest: boolean) =>
+  newest && run.endedAt !== undefined && !run.accepted;

@@ -3,8 +3,11 @@ package copies
 import (
 	"bytes"
 	"context"
+	"crypto/sha1"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -388,8 +391,22 @@ func (r *run) isUnchanged(folder string, before map[string]file) bool {
 		if err != nil || !entry.Type().IsRegular() {
 			return errors.Join(err, errChanged)
 		}
-		text, err := os.ReadFile(path)
-		if err != nil || before[name].hash != r.blobHash(text) {
+		in, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer in.Close()
+		info, err := in.Stat()
+		if err != nil {
+			return err
+		}
+		sum := sha1.New()
+		if r.Format == "sha256" {
+			sum = sha256.New()
+		}
+		fmt.Fprintf(sum, "blob %d\x00", info.Size())
+		n, err := io.Copy(sum, in)
+		if err != nil || n != info.Size() || before[name].hash != fmt.Sprintf("%x", sum.Sum(nil)) {
 			return errors.Join(err, errChanged)
 		}
 		return nil

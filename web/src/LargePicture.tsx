@@ -1,6 +1,7 @@
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -24,8 +25,9 @@ export function LargePicture(props: {
   children: ReactNode;
 }) {
   const folder = useContext(FilesContext);
-  const [open, setOpen] = useState<string>();
-  const opener = useRef<Element>(null);
+  // null keeps the explanation after Back removes a missing picture's step.
+  const [open, setOpen] = useState<string | null>();
+  const opener = useRef<{ link: Element | null; address: string }>(null);
   const closing = useRef(false);
   const group = props.groups.find((files) =>
     files.some(({ id }) => id === open),
@@ -42,23 +44,34 @@ export function LargePicture(props: {
   const previous = at(place - 1);
   const next = at(place + 1);
 
-  function close() {
+  const close = useCallback(() => {
     // Back takes a moment. A second click must not close the thread too.
     if (closing.current || !window.history.state?.largePicture) return;
     closing.current = true;
     window.history.back();
-  }
+  }, []);
 
-  const showing = open !== undefined;
+  const showing = typeof open === "string";
+  const missing = showing && !file;
   useEffect(() => {
     if (!showing) return;
     function closed() {
-      setOpen(undefined);
+      setOpen(missing ? null : undefined);
       focusOpener(opener.current);
     }
     window.addEventListener("popstate", closed, { once: true });
     return () => window.removeEventListener("popstate", closed);
-  }, [showing]);
+  }, [showing, missing]);
+
+  useEffect(() => {
+    if (missing) close();
+  }, [missing, close]);
+
+  useEffect(() => {
+    if (open !== null) return;
+    const timer = setTimeout(() => setOpen(undefined), 10_000);
+    return () => clearTimeout(timer);
+  }, [open]);
 
   return (
     <OpenPicture
@@ -68,11 +81,19 @@ export function LargePicture(props: {
         if (!history.state?.largePicture)
           history.pushState({ ...history.state, largePicture: true }, "");
         closing.current = false;
-        opener.current = document.activeElement;
+        opener.current = {
+          link: document.activeElement,
+          address: `${folder}/${id}`,
+        };
         setOpen(id);
       }}
     >
       {props.children}
+      {(missing || open === null) && (
+        <p className="picture-gone" role="alert">
+          The picture you opened is no longer here.
+        </p>
+      )}
       {file?.picture && (
         <PictureView
           file={file}
@@ -90,14 +111,16 @@ export function LargePicture(props: {
 }
 
 /** If the message was sent meanwhile, the picture has another link. */
-function focusOpener(old: Element | null) {
-  const address = old?.getAttribute("href");
+function focusOpener(opener: { link: Element | null; address: string } | null) {
+  if (!opener) return;
+  const { link: old, address } = opener;
   setTimeout(() => {
-    const link = old?.isConnected
-      ? old
-      : [...document.querySelectorAll(".w-files a")].find(
-          (one) => one.getAttribute("href") === address,
-        );
+    const link =
+      old?.isConnected && old.getAttribute("href") === address
+        ? old
+        : [...document.querySelectorAll(".w-files a")].find(
+            (one) => one.getAttribute("href") === address,
+          );
     if (link instanceof HTMLElement) link.focus({ preventScroll: true });
   });
 }

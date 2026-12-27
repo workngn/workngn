@@ -6,7 +6,7 @@ group: workspace
 order: 7
 ---
 
-The runner, `workngn-runner`, is a small program on your own computer. It connects the computer to a workspace. This version can't start Claude Code yet. The commands below work on macOS and Linux unless marked otherwise. Replace names in angle brackets before you run them.
+The runner, `workngn-runner`, is a small program on your own computer. It connects the computer to a workspace. It runs on macOS and Linux. So far, it starts Claude Code only on a Mac. The commands below work on both systems unless marked otherwise. Replace names in angle brackets before you run them.
 
 ::: without runner
 **There is no download yet.** With Git and [Go](https://go.dev/dl/) 1.27.5 or newer, you can build it from the public code:
@@ -17,7 +17,7 @@ cd workngn
 go build -o bin/workngn-runner ./cmd/runner
 ```
 
-Every command then starts with the full path of that file instead of `workngn-runner`.
+Every command then starts with the full path of that file instead of `workngn-runner`. A runner that you build yourself connects your computer, but never starts Claude Code.
 
 Without a download, go on with [Connect a computer](/docs/agents/). To update, get the new code with `git pull` and build it again.
 ::: with runner
@@ -75,7 +75,7 @@ Run the runner itself as yourself, never with `sudo`.
 
 ## Linux
 
-Claude Code needs `bubblewrap` and `socat`. Run `workngn-runner check` again after you install Claude Code. If it isn't found, the check won't tell you about missing packages.
+Agents can't work on Linux yet, because the runner has no safe place for the key there. You can prepare everything else. Later, Claude Code needs `bubblewrap` and `socat`. Run `workngn-runner check` again after you install Claude Code. If it isn't found, the check won't tell you about missing packages.
 
 **If it says that this system doesn't let bubblewrap start:** Ubuntu 24.04 and later stop it with AppArmor, until you allow it once. These commands let only bubblewrap through, so the protection stays on for every other program:
 
@@ -105,7 +105,7 @@ After a restart, run `workngn-runner run` under the same account. Keep `HOME` an
 
 ## Let your agents use a program
 
-[Connect your computer](/docs/agents/) first. You can prepare an MCP program that needs no key for your own agents. Replace the path below with the program's full path and add any arguments after it:
+Agents can't use these programs yet, but you can prepare this. [Connect your computer](/docs/agents/) first. You can prepare an MCP program that needs no key for your own agents. Replace the path below with the program's full path and add any arguments after it:
 
 ```
 workngn-runner tools add Notes "/path/to/program"
@@ -185,7 +185,7 @@ Start each command with `workngn-runner`. Replace `APP` with your project's pref
 | `coding-tools disconnect <name>` | Disconnect a coding tool. Its key stays saved.                        |
 | `check`                  | Check Git, Claude Code and other coding tools.                        |
 | `status`                 | Show which workspace and server this computer belongs to.             |
-| `help`                   | List all commands.                                                    |
+| `help`                   | List all commands. With a command after it, show only that one.       |
 
 ## Update
 

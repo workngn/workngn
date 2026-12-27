@@ -187,6 +187,17 @@ const faults = [
   ["error", "Your workspace didn't start", "restart this computer"],
 ] as const;
 
+test("a busy port explains what to do on a shared Mac", () => {
+  const { show, one } = setup();
+  show(local("fault", { reason: "portsTaken" }));
+  equal(
+    one("t-text").textContent.includes(
+      "Workngn may be open in another account on this Mac. If so, ask that person to quit Workngn there",
+    ),
+    true,
+  );
+});
+
 test("each fault replaces the last fault and its actions", async () => {
   const { show, page, one, twice } = setup();
   for (const text of ["Extra detail", ""]) {

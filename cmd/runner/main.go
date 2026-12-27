@@ -27,7 +27,7 @@ const openCodeUsage = `  opencode           show which AI service answers OpenCo
                      choose one that runs on this computer, or OpenAI or Google
   opencode --delete  take that back
   opencode key <openai or google>
-                     save your API key of this company for OpenCode, or replace it
+                     save or replace this company's API key for OpenCode
   opencode key --delete
                      delete it from this computer
 `
@@ -38,39 +38,44 @@ const usageFormat = `usage: %s <command>
   run                go online again, for example after a restart
   allow <project> <folder>
                      let agents work on a project in a copy of this folder
-  forbid <project>   take that back
+  forbid <project>   withdraw approval for this project's folder
   folders            list the allowed folders, and check them again
   check              say whether Git and Claude Code are ready for agents
   rules <project>    show what an agent may do there, such as running tests.
                      With --change, choose it
-  rules              show how long agents may work on this computer, and what they
-                     may cost. With --change, choose it
-  coding-tools       list the AI programs on this computer that agents can work with,
+  rules              show how long agents may work on this computer, and what
+                     they may cost. With --change, choose it
+  coding-tools       list the AI programs agents can use on this computer,
                      and which are connected
   coding-tools connect [name]
-                     let agents use one, or all one after the other. It asks for each
+                     let agents use one or all. It asks about each one
   coding-tools disconnect <name>
                      take that back. An API key stays saved
   tools              list the programs that your agents can use as tools
   tools add <name> <program> [arguments]
-                     add one, or allow it again after a change. It shows everything
-                     first, and asks
+                     add one, or allow it again after a change. It shows
+                     everything first, and asks
   tools show <name>  list what it can do, and what your agents may do with that
   tools set <name> <action> <allowed, approval or blocked>
                      choose that for one action
   tools remove <name>
                      take a program away again
-  copies             list the copies that agents have worked in, and how much room
-                     they use. With --remove <copy>, remove one. It asks before
-                     anything goes that is on no branch
+  copies             list the copies that agents have worked in, and how much
+                     room they use. With --remove <copy>, remove one. It asks
+                     before anything goes that is on no branch
   status             say which server and workspace this computer belongs to
   disconnect         end the connection for good
   version            print the version
-  help               show this list
+  help [command]     show this list or help for one command
 
 Use https unless the server runs on this computer. For localhost and loopback
 addresses such as 127.0.0.1 and [::1], http works too.
 For other http addresses, use connect --insecure only on a network you trust.`
+
+// keyUsage is only shown by a runner that may start the real Claude Code.
+const keyUsage = `  key                save your API key for Claude Code, or replace it
+  key --delete       delete it from this computer
+`
 
 // kimiUsage is only shown by a runner that may start Kimi.
 const kimiUsage = `  kimi key           save your API key of Moonshot AI for Kimi, or replace it
@@ -81,6 +86,9 @@ const kimiUsage = `  kimi key           save your API key of Moonshot AI for Kim
 func help() string {
 	usage := fmt.Sprintf(usageFormat, runner.ProgramName())
 	more := ""
+	if tool.IsReal() {
+		more += keyUsage
+	}
 	if tool.OpenCodeIsOn() {
 		more += openCodeUsage
 	}
@@ -89,6 +97,43 @@ func help() string {
 	}
 	const next = "  status  "
 	return strings.Replace(usage, next, more+next, 1)
+}
+
+// commandHelp reads the same rows people see, including continuation lines.
+// Only names from those rows can appear in a suggestion.
+func commandHelp(word string) (usage, suggestion string) {
+	for _, c := range word {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && c != '-' {
+			return "", ""
+		}
+	}
+	_, rows, _ := strings.Cut(help(), "\n\n")
+	rows, _, _ = strings.Cut(rows, "\n\n")
+	var selected strings.Builder
+	match := false
+	for line := range strings.SplitSeq(rows, "\n") {
+		if !strings.HasPrefix(line, "   ") {
+			name := strings.Fields(line)[0]
+			match = name == word
+			if !match && near(word, name) {
+				suggestion = name
+			}
+		}
+		if match {
+			selected.WriteString(line)
+			selected.WriteByte('\n')
+		}
+	}
+	return selected.String(), suggestion
+}
+
+func unknownCommand(stderr io.Writer, word string) int {
+	_, suggestion := commandHelp(word)
+	fmt.Fprintf(stderr, "unknown command\nusage: %s help  (full list)\n", runner.ProgramName())
+	if suggestion != "" {
+		fmt.Fprintf(stderr, "Did you mean %s?\n", suggestion)
+	}
+	return 2
 }
 
 func main() {
@@ -111,24 +156,35 @@ func main() {
 // run does the work and returns the exit code: 0 for success, 1 if it failed, 2 for wrong use.
 // It is separate from main so that tests can call it.
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	wrongUse := func(problem string) int {
-		fmt.Fprintln(stderr, problem+help())
-		return 2
-	}
 	if len(args) == 2 && args[0] == workspace.Command {
 		return workspace.Pass(args[1], stdin, stdout)
 	}
 	if len(args) == 0 {
-		return wrongUse("")
-	}
-	if slices.Contains([]string{"help", "--help", "-h"}, args[0]) {
-		if len(args) != 1 {
-			return wrongUse("help needs nothing after it\n")
-		}
-		fmt.Fprintln(stdout, help())
-		return 0
+		fmt.Fprintln(stderr, help())
+		return 2
 	}
 	command, args := args[0], args[1:]
+	wrongUse := func(problem string) int {
+		usage, _ := commandHelp(command)
+		fmt.Fprint(stderr, usage, problem)
+		return 2
+	}
+	if slices.Contains([]string{"help", "--help", "-h"}, command) {
+		switch len(args) {
+		case 0:
+			fmt.Fprintln(stdout, help())
+		case 1:
+			usage, _ := commandHelp(args[0])
+			if usage == "" {
+				return unknownCommand(stderr, args[0])
+			}
+			fmt.Fprint(stdout, usage)
+		default:
+			command = "help"
+			return wrongUse("help takes at most one command\n")
+		}
+		return 0
+	}
 	forApp := false // the desktop app adds --app. It isn't in the usage text, because it's no use to people
 	if at := slices.Index(args, "--app"); at >= 0 && command != "version" && command != "disconnect" && command != "tools" {
 		forApp, args = true, slices.Delete(slices.Clone(args), at, at+1)
@@ -158,19 +214,19 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	} else if command == "coding-tools" && !goodCodingTools(args) {
 		return wrongUse("after coding-tools comes nothing, connect, or disconnect with a name\n")
 	} else if command == "tools" && !goodTools(args) {
-		return wrongUse("after tools comes nothing, or add, show, set or remove with what is listed below\n")
+		return wrongUse("after tools comes nothing, or add, show, set or remove as shown above\n")
 	} else if command == "opencode" && tool.OpenCodeIsOn() && len(args) > 0 && args[0] == "key" && !goodOpenCodeKey(args) {
-		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at its company.\nRun only: " + runner.ProgramName() + " opencode key openai, or google, or --delete\n")
+		return wrongUse("Never write a key into a command, because the terminal remembers it.\nIf you did, delete that key at its company.\nRun only: " + runner.ProgramName() + " opencode key openai, or google, or --delete\n")
 	} else if command == "opencode" && tool.OpenCodeIsOn() && !goodOpenCode(args, forApp) {
-		return wrongUse("after opencode comes nothing, --delete, an address and a model, or key and a company\n")
+		return wrongUse("use opencode alone, with --delete, an address and model, or key and a company\n")
 	} else if command == "kimi" && tool.KimiIsOn() && !slices.Equal(args, []string{"key"}) && !slices.Equal(args, []string{"key", "--delete"}) {
-		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at https://platform.kimi.ai.\nRun only: " + runner.ProgramName() + " kimi key, or kimi key --delete\n")
+		return wrongUse("Never write a key into a command, because the terminal remembers it.\nIf you did, delete that key at https://platform.kimi.ai.\nRun only: " + runner.ProgramName() + " kimi key, or kimi key --delete\n")
 	} else if command == "forbid" && len(args) != 1 {
 		return wrongUse("forbid needs a project, such as APP\n")
 	} else if command == "rules" && (forApp && slices.Contains(args, "--change") || len(args) > 2 || len(args) == 2 && (args[0] == "--change" || args[1] != "--change")) {
 		return wrongUse("after rules comes a project, such as APP, or nothing, and perhaps --change\n")
 	} else if command == "key" && len(args) > 0 && !slices.Equal(args, []string{"--delete"}) {
-		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at https://platform.claude.com.\nRun only: " + runner.ProgramName() + " key\n")
+		return wrongUse("Never write a key into a command, because the terminal remembers it.\nIf you did, delete that key at https://platform.claude.com.\nRun only: " + runner.ProgramName() + " key\n")
 	} else if slices.Contains([]string{"run", "folders", "check", "status", "disconnect", "version"}, command) && len(args) > 0 {
 		return wrongUse(command + " needs nothing after it\n")
 	}
@@ -179,7 +235,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	switch command {
 	case "opencode":
 		if !tool.OpenCodeIsOn() {
-			return wrongUse("unknown command\n")
+			return unknownCommand(stderr, command)
 		}
 		switch {
 		case len(args) == 0:
@@ -195,7 +251,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 	case "kimi":
 		if !tool.KimiIsOn() {
-			return wrongUse("unknown command\n")
+			return unknownCommand(stderr, command)
 		}
 		do = func(r *runner.Runner) error { return r.EnterKimiKey(ctx) }
 		if len(args) == 2 {
@@ -261,7 +317,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		do = func(r *runner.Runner) error { return r.Connect(ctx, args[0], insecure) }
 	default:
 		// Not repeated: people forget the word connect, and an address may contain a password.
-		return wrongUse("unknown command\n")
+		return unknownCommand(stderr, command)
 	}
 	r, err := runner.New(stdin, stdout)
 	if err == nil {

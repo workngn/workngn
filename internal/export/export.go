@@ -39,23 +39,136 @@ const readme = `This is an export of %s, made with Workngn on %s.
 %s
 Tickets of private channels, and links to them, are left out too.
 
-workspace.json   the workspace, its members, who was a member before, and a list of the channels and projects.
-                 Whoever deleted their account is called "Deleted person"
-channels/        every public channel with its messages, also the archived ones. "agent" marks
-                 what an agent answered or wrote there, "asked" which agent a message asked, and "answer"
-                 what an agent's answer is based on, and what it cost
-tickets/         the tickets of every project whose channel is public
-files/           the files that people sent in these channels. The messages say where each one is
+Format 1
+Start with workspace.json. Check format before reading the rest. Removing or renaming a field,
+changing its type, meaning or order in a list, or breaking how files fit together raises the number.
+New optional fields can appear at the same number. Ignore fields you don't know.
 
-Mentions: a message has the names in "text", and the text with the marks <@person:ID> and <@agent:ID>
-in "original". A ticket has the marks in its description. "mentions" says which name belongs to which ID.
+Each JSON file is one UTF-8 object. Object keys and ZIP entries have no required order.
+Each line below gives an object, a field, its type and its meaning. [] means a list.
+? means optional. A missing list is empty, a missing boolean is false and other missing
+values mean none unless noted. IDs are strings. Compare them exactly within their kind.
+Times use RFC 3339, with optional fractional seconds and Z (UTC) or a numeric offset
+such as +04:00. Compare instants after adjusting for the offset.
+
+workspace.json (Index)
+  Index.format number  Format number, currently 1.
+  Index.workspace Workspace  The workspace exported.
+  Index.exportedAt time  When the export started, in UTC.
+  Index.leftOut string  What the export excludes for privacy.
+  Index.members Member[]  Current members by lower-case name, then ID.
+  Index.formerMembers Person[] ? Former members in the same order.
+  Index.channels ChannelRef[]  Public channels by name, including archived ones.
+  Index.projects ProjectRef[]  Projects with public home channels, by prefix.
+  Workspace.id string  Workspace ID.
+  Workspace.name string  Workspace name.
+  Workspace.createdAt time  When the workspace was created.
+  Member.id string  Person ID.
+  Member.name string  Display name.
+  Member.role string  owner or member.
+  Member.joinedAt time  When the person joined.
+  Person.id string  Person or agent ID, also used in mentions.
+  Person.name string  Display name. Deleted accounts appear as "Deleted person".
+  ChannelRef.id string  Channel ID.
+  ChannelRef.name string  Channel name, used by projects and tickets.
+  ChannelRef.general boolean  Whether this is the general channel.
+  ChannelRef.createdAt time  When the channel was created.
+  ChannelRef.archived boolean  Whether the channel is archived.
+  ChannelRef.file string  ZIP path to the Channel object.
+  ProjectRef.id string  Project ID.
+  ProjectRef.name string  Project name.
+  ProjectRef.prefix string  First part of ticket names.
+  ProjectRef.homeChannel string  Name of the project's home channel.
+  ProjectRef.createdAt time  When the project was created.
+  ProjectRef.file string  ZIP path to the Project object.
+
+channels/ (one Channel per file)
+  Channel.id string  Channel ID from the index.
+  Channel.name string  Channel name.
+  Channel.archived boolean  Whether the channel is archived.
+  Channel.messages Message[]  Messages and replies together in posting order, oldest first.
+  Message.id string  Message ID.
+  Message.threadId string ? ID of the first message in this channel's thread. Absent on roots.
+  Message.alsoInChannel boolean ? Show this reply in the channel too.
+  Message.author Person  Who posted it.
+  Message.agent boolean ? The author is an agent.
+  Message.sentAt time  When posted.
+  Message.editedAt time ? When last edited.
+  Message.notice boolean ? A line from Workngn.
+  Message.deleted boolean ? A deleted root kept to connect its surviving replies.
+  Message.text string  Display text with names for mentions in people's messages. A mention of nobody known is "@someone".
+  Message.original string ? Text with mention marks when names were found.
+  Message.mentions Person[] ? Names for <@person:ID> and <@agent:ID>, once each in first-use order.
+  Message.reactions Reaction[] ? Groups by emoji, earliest remaining reaction first.
+  Message.files File[] ? Attachments in the order sent.
+  Message.asked Asked ? The agent asked and how far it got.
+  Message.answer Answer ? What an answer is based on. Absent if its project is no longer public.
+  Reaction.emoji string  The emoji used.
+  Reaction.people Person[]  People in the order they reacted.
+  Asked.agent Person  Agent asked.
+  Asked.state string  waiting, working, answered or failed.
+  Asked.reason string ? Failure code.
+  Answer.agent Person  Agent that answered.
+  Answer.ownerId string  Person ID of the agent's owner.
+  Answer.project string  Name of the project read.
+  Answer.branch string  Branch read.
+  Answer.commit string  Commit read.
+  Answer.seconds number  Elapsed time in whole seconds.
+  Answer.cost number ? Estimated US dollars. Missing means unknown.
+  Answer.cut boolean  Whether the end of the answer was cut off.
+
+files/ holds the original bytes. If any are unavailable, missing-files.txt has one line
+of explanation followed by one missing ZIP path per line in attachment order.
+  File.id string  Attachment ID.
+  File.name string  Original file name.
+  File.size number  Size in bytes.
+  File.type string  Media type.
+  File.width number ? Image width in pixels if known.
+  File.height number ? Image height in pixels if known.
+  File.path string  ZIP path to the bytes unless listed in missing-files.txt.
+
+tickets/ (one Project per file)
+  Project.id string  Project ID from the index.
+  Project.name string  Project name.
+  Project.prefix string  First part of ticket names.
+  Project.homeChannel string  Home channel name.
+  Project.createdAt time  When the project was created.
+  Project.tickets Ticket[]  Tickets with public threads, in increasing ticket number order.
+  Ticket.name string  Prefix and number, such as APP-12. Links use this name.
+  Ticket.id string  Ticket ID.
+  Ticket.title string  Title with mention marks intact.
+  Ticket.description string  Description with mention marks intact.
+  Ticket.mentions Person[] ? As for messages, reading title then description.
+  Ticket.status string  backlog, todo, in_progress, in_review, done or cancelled.
+  Ticket.place string  Sort within a status by this string in ascending character order.
+  Ticket.priority string  none, low, medium, high or urgent.
+  Ticket.creator Person  Person who created the ticket or started the run that did.
+  Ticket.madeBy Person ? Agent that created the ticket.
+  Ticket.createdAt time  When created.
+  Ticket.finishedAt time ? When finished.
+  Ticket.assignee Assignee ? Who works on it.
+  Ticket.labels string[] ? Label names by lower-case name.
+  Ticket.labelDetails Label[] ? Labels in the same order.
+  Ticket.links Link[] ? Both ends list each link, ordered by source then target creation time and ID.
+  Ticket.channel string  Name of the channel holding the thread.
+  Ticket.threadId string  ID of the first message in that channel's thread.
+  Assignee.id string  Person or agent ID.
+  Assignee.name string  Display name.
+  Assignee.kind string  person or agent.
+  Assignee.left boolean ? The person left or the agent was archived.
+  Label.id string  Label ID.
+  Label.name string  Label name.
+  Label.color string  Label color.
+  Link.kind string  The other ticket is a parent or sub_ticket, or this ticket blocks, is blocked_by or relates_to it.
+  Link.ticket string  Other ticket's name. Look across all projects.
 
 Names of files can be shorter or a little different here, so that every computer can save them. The paths
 in the JSON files are the right ones, and "name" is always the full name.
 
-Not in here either: deleted messages, files that nobody sent, the history of tickets, the runs of
-agents, skills, settings of agents and of channels, email addresses, passwords and keys. An answer whose
-project isn't public any more doesn't say what it is based on. This is not a backup. It can't be restored.
+Not in here either: deleted message text, files that nobody sent, the history of tickets, the runs of
+agents, skills, settings of agents and of channels, and the email addresses, passwords and keys of accounts.
+An answer whose project isn't public any more doesn't say what it is based on. What people wrote or sent in
+public is in here as it is, so check it before you pass this on. This is not a backup. It can't be restored.
 `
 
 // Service makes exports. Create it with New.

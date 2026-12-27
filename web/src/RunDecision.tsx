@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import {
+  canTalk,
   mayAccept,
   mayContinue,
   mergeWords,
@@ -13,6 +14,7 @@ import {
 } from "./accept";
 import type { Agent } from "./agents";
 import type { RunComment } from "./comments";
+import type { Computer } from "./computers";
 import { Button, Card, CopyButton, Note, Question, SendButton } from "./design";
 import type { Live } from "./live";
 import { RunTalk, useTalk } from "./RunTalk";
@@ -39,6 +41,7 @@ type Props = {
   hasComments: boolean;
   name: string; // of the ticket, such as APP-12
   agents: Agent[];
+  computers: Computer[];
   accountId: string;
   api: Tickets;
   /** What the person should know before saying yes. */
@@ -106,6 +109,11 @@ export function RunDecision(props: Props) {
     );
   if (props.readOnly) return null;
   const agent = agents.find((one) => one.id === run.agent.id);
+  function check() {
+    // On the changes page the outcome takes focus. The ticket has its own live status.
+    asked.current = props.readable !== undefined;
+    onChange();
+  }
   // The server lets only the agent that has the ticket go on.
   const has = props.assignee === run.agent.id;
   const back = !has ? (
@@ -116,11 +124,13 @@ export function RunDecision(props: Props) {
   ) : (
     <SendBack
       agent={agent}
+      computers={props.computers}
       run={run}
       ticketId={props.ticketId}
       name={props.name}
       api={props.api}
       onOpen={setSendingBack}
+      onCheck={check}
       onDone={() => {
         asked.current = true;
         onChange();
@@ -182,6 +192,7 @@ export function RunDecision(props: Props) {
       {!sendingBack && (
         <Accept
           {...props}
+          onChange={check}
           onAccept={() => {
             asked.current = true;
             setRefused("");
@@ -259,10 +270,7 @@ function TalkOnTicket(
   );
 }
 
-/** Comments help as long as the agent could still get them. */
-export const canTalk = (run: Run, newest: boolean) =>
-  newest && run.endedAt !== undefined && !run.accepted;
-
+export { canTalk } from "./accept";
 export const hasUnsent = (comments: RunComment[]) =>
   comments.some((one) => one.sentWith === undefined);
 
@@ -305,7 +313,8 @@ function Accept(props: AcceptProps) {
         kind="main"
         send={async () => {
           const result = await api.accept(run.id, run.work?.commit ?? "");
-          if (!result.ok) {
+          if (!result.ok && result.unreachable) props.onChange();
+          else if (!result.ok) {
             close();
             onRefuse(result.message);
           }
