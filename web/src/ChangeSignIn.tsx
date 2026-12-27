@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { Button, Card, Field, Note } from "./design";
+import { loadProblem } from "./NotLoaded";
 import { NewPassword } from "./SignInPages";
 import type { Account, MyEmail, Session } from "./session";
 import { useAnswer } from "./useAnswer";
@@ -28,7 +29,7 @@ export function ChangeSignIn(props: Props) {
     () => session.myEmail(account.id, onSessionEnded),
     [session, account.id, onSessionEnded],
   );
-  const [mine, setMine] = useAnswer<MyEmail>(ask, isProblem);
+  const [mine, setMine, reload] = useAnswer<MyEmail>(ask, isProblem);
   const waiting = mine?.ok ? mine.waiting : undefined;
   // The link may have been opened in another tab or on a phone.
   const email = mine?.ok ? mine.email : account.email;
@@ -48,7 +49,8 @@ export function ChangeSignIn(props: Props) {
           </p>
         }
         news={
-          waiting && (
+          loadProblem("Pending email changes", mine, reload) ??
+          (waiting && (
             <WaitingForLink
               key={waiting.email}
               {...props}
@@ -58,7 +60,7 @@ export function ChangeSignIn(props: Props) {
                 field.current?.focus(); // the button they pressed is gone
               }}
             />
-          )
+          ))
         }
         button="Change email address"
         said={waiting ? undefined : "Email address changed."}

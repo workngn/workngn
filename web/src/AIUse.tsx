@@ -21,6 +21,7 @@ import {
 import { followFocus } from "./focus";
 import type { Live } from "./live";
 import { about, dollars, tooFine, toUnits } from "./money";
+import { loadProblem } from "./NotLoaded";
 import { formSave } from "./SaveFeedback";
 import { useAnswer } from "./useAnswer";
 import { useNewMonth } from "./useCalendar";
@@ -70,7 +71,7 @@ export function MonthField({ menu, months, month, onChosen }: MonthFieldProps) {
 }
 
 /** The monthly limit, for owners, who should know it before they say yes to anything that costs money. */
-export function useLimit(api: AI, live: Live): number | undefined {
+export function useLimit(api: AI, live: Live) {
   const now = useCallback(() => api.use(""), [api]);
   const [use, , reload] = useAnswer<UseAnswer>(now, isProblem);
   useEffect(
@@ -80,7 +81,10 @@ export function useLimit(api: AI, live: Live): number | undefined {
       }),
     [live, reload],
   );
-  return use?.ok ? use.limit : undefined;
+  return {
+    limit: use?.ok ? use.limit : undefined,
+    limitProblem: loadProblem("The monthly limit", use, reload),
+  };
 }
 
 /** Says that nothing goes out any more this month. The notice on every page can be closed, but this stays. */
@@ -88,7 +92,8 @@ function Stopped({ api, use }: { api: AI; use: UseAnswer }) {
   const [notice, , reload] = useAnswer<NoticeAnswer>(api.notice, isNoNotice);
   // biome-ignore lint/correctness/useExhaustiveDependencies: every new answer about the use can change it
   useEffect(() => reload(), [use, reload]);
-  if (!notice?.ok || !notice.stopped) return null;
+  if (!notice?.ok) return loadProblem("AI help warnings", notice, reload);
+  if (!notice.stopped) return null;
   return (
     <Note>
       AI help has stopped until the next month, because what is left is too
@@ -145,7 +150,7 @@ function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
   return (
     <section className="ai-group" aria-label={title}>
       <h2>{title}</h2>
-      {use && !use.ok && <Note kind="problem">{use.message}</Note>}
+      {loadProblem(title, use, reload)}
       {use?.ok && (
         <Card>
           <div className="ai-form">

@@ -103,6 +103,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Messages (F1.7, F1.8, F2.2)**
 - Up to 10,000 characters, with bold, italics, lists, links, quotes and code blocks.
+- Code or a text of more than 100 lines is folded. It can be opened, copied and closed again, and what stands around a long log stays in view.
 - With a mouse or trackpad, Enter sends or saves and Shift+Enter adds a line. When touch is the main pointer and nothing can hover, Return adds a line in a message, reply or edit. Tap Send or Save changes to finish. If the list of names is open, Enter or Return picks the highlighted name.
 - People edit and delete their own messages. A workspace owner can also delete those of others, where they can see them.
 - Someone who edits a message in two tabs is shown both versions, and chooses. If the message is deleted meanwhile, what they wrote stays until they discard it.

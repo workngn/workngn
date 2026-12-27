@@ -30,6 +30,7 @@ import {
   Question,
   SendButton,
 } from "./design";
+import { insideApp } from "./desktopApp";
 import { checkMessage } from "./excess";
 import { FilesOf } from "./FilesOf";
 import { FormattedText } from "./FormattedText";
@@ -731,7 +732,7 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
     <form className="edit" ref={form} onSubmit={save}>
       {conflict && changed && (
         <Meanwhile
-          says="You changed this message in another tab while you were writing."
+          says={`You changed this message ${globalThis.window && insideApp() ? "elsewhere" : "in another tab"} while you were writing.`}
           onMine={() => {
             remember(message.text);
             setSeen(message.text);

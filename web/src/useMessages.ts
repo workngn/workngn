@@ -241,21 +241,24 @@ export function useMessages<H extends History>(
    * Asks the server for a change to a message, and shows it after a good answer. If there was
    * news about the message meanwhile, the news is newer than the answer or brings the same.
    */
-  async function change<Answer extends { ok: boolean }>(
-    messageId: string,
-    ask: () => Promise<Answer>,
-    make: (old: H) => H,
-  ): Promise<Answer> {
-    const request = { id: messageId };
-    pending.current.add(request);
-    try {
-      const answer = await ask();
-      if (answer.ok && pending.current.has(request)) update(make);
-      return answer;
-    } finally {
-      pending.current.delete(request);
-    }
-  }
+  const change = useCallback(
+    async function change<Answer extends { ok: boolean }>(
+      messageId: string,
+      ask: () => Promise<Answer>,
+      make: (old: H) => H,
+    ): Promise<Answer> {
+      const request = { id: messageId };
+      pending.current.add(request);
+      try {
+        const answer = await ask();
+        if (answer.ok && pending.current.has(request)) update(make);
+        return answer;
+      } finally {
+        pending.current.delete(request);
+      }
+    },
+    [update],
+  );
 
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState("");

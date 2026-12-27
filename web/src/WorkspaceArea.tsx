@@ -8,7 +8,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router";
-import { useChosen } from "./AIKinds";
 import { AINotice } from "./AINotice";
 import { createAgents } from "./agents";
 import { createAgentsToAsk } from "./agentsToAsk";
@@ -48,7 +47,7 @@ import { MenuHeading, useMenuGroups } from "./MenuHeading";
 import { personChat } from "./MessagePerson";
 import { createMembers, type MemberList } from "./members";
 import { createMessages } from "./messages";
-import { NotLoaded } from "./NotLoaded";
+import { loadProblem, NotLoaded } from "./NotLoaded";
 import { createNoticeChoice, type NoticeChoice, readChoice } from "./notices";
 import { OnlyOwners } from "./OnlyOwners";
 import { openOutbox } from "./openOutbox";
@@ -74,13 +73,19 @@ import { createMarks, createUnread } from "./unread";
 import type { Own } from "./unsaved";
 import { Alone } from "./useAlone";
 import { useAnswer } from "./useAnswer";
+import { useChosen } from "./useChosen";
 import { LastSeenContext } from "./useKept";
 import { useMissedDrops } from "./useMissedDrops";
 import { useNotices } from "./useNotices";
 import { useProjects } from "./useProjects";
 import { useReturn } from "./useReturn";
 import { WorkspaceName, WorkspaceTitle } from "./WorkspaceTitle";
-import { channelReach, createWhoToName, WhoToNameContext } from "./whoToName";
+import {
+  channelReach,
+  createWhoToName,
+  personNotes,
+  WhoToNameContext,
+} from "./whoToName";
 import type { Workspace, Workspaces } from "./workspaces";
 
 const CreateAgent = loadPage(() =>
@@ -481,6 +486,10 @@ export function WorkspaceArea(props: Props) {
     members.list,
     isProblem,
   );
+  const noteFor = useMemo(
+    () => personNotes(roster?.ok ? roster.members : []),
+    [roster],
+  );
   const alone = roster?.ok && roster.members.length === 1;
   const people = useMemo(
     () =>
@@ -637,14 +646,17 @@ export function WorkspaceArea(props: Props) {
         <SideLink to={`${base}/channels`}>All channels</SideLink>
       </SideList>
       <DirectLinks
+        noteFor={noteFor}
         group={group("Direct messages")}
         base={base}
         conversations={direct?.ok ? direct.conversations : []}
         places={places}
         outbox={outbox}
+        problem={loadProblem("Conversations", direct, reloadDirect)}
       />
       <SideList name="Projects">
         <MenuHeading group={projectGroup}>Projects</MenuHeading>
+        {loadProblem("The projects", projects.result, projects.reload)}
         {listed.map((project) => (
           <SideLink
             currentOnly={
@@ -800,6 +812,7 @@ export function WorkspaceArea(props: Props) {
         path="inbox"
         element={
           <InboxPage
+            noteFor={noteFor}
             myRuns={tickets.myRuns}
             base={base}
             workspaceId={workspace.id}
@@ -816,6 +829,7 @@ export function WorkspaceArea(props: Props) {
         path="inbox/done"
         element={
           <DoneInboxPage
+            noteFor={noteFor}
             live={live}
             base={base}
             workspaceId={workspace.id}

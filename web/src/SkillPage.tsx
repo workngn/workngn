@@ -39,9 +39,14 @@ export function SkillPage(props: SkillProps) {
       (Number.isInteger(against) && against > 0 && against <= skill.version)) &&
     (wanted === undefined ||
       (Number.isInteger(wanted) && wanted > 0 && wanted <= skill.version));
+  let title = skill ? nameInList(skill.name) : "Skill";
+  if (exists && wanted !== undefined) {
+    title += `, version ${wanted}`;
+    if (against !== undefined) title += ` compared with version ${against}`;
+  }
   return (
     <div className="stack skill-page">
-      <title>{`${skill ? nameInList(skill.name) : "Skill"} – ${nameInList(workspace.name)} – Workngn`}</title>
+      <title>{`${title} – ${nameInList(workspace.name)} – Workngn`}</title>
       {!result && <Loading />}
       {result && !result.ok && <SkillsProblem message={result.message} />}
       {result?.ok && !exists && (

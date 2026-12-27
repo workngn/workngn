@@ -26,6 +26,7 @@ import {
   rowsToSearch,
   SendButton,
 } from "./design";
+import { insideApp } from "./desktopApp";
 import { focusOn } from "./focus";
 import type { Live } from "./live";
 import { CantShow, Loading } from "./NotLoaded";
@@ -316,8 +317,8 @@ function Files(props: FilesProps) {
           {readable && unopened.length > 0 && (
             <details className="changes-left">
               <summary>
-                {count(unopened.length, "file")} you haven't opened in this
-                browser
+                {count(unopened.length, "file")} you haven't opened in this{" "}
+                {globalThis.window && insideApp() ? "app" : "browser"}
               </summary>
               <ul>
                 {unopened.map((file) => (

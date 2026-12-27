@@ -14,7 +14,7 @@ import {
   Scene,
   SendButton,
 } from "./design";
-import type { Conversation } from "./direct";
+import type { Conversation, PersonNote } from "./direct";
 import { FormattedText } from "./FormattedText";
 import { focusOn } from "./focus";
 import { useInbox } from "./InboxLink";
@@ -43,7 +43,7 @@ import { inboxEntries, inboxRuns } from "./inboxOrder";
 import { howMany, whatHappened, whereIs } from "./inboxWords";
 import type { Live } from "./live";
 import { speakerOf } from "./messages";
-import { CantShow, Loading } from "./NotLoaded";
+import { CantShow, Loading, loadProblem } from "./NotLoaded";
 import { RunFacts } from "./RunFacts";
 import { placeOfRun } from "./runWords";
 import { sentWhen } from "./sentWhen";
@@ -65,6 +65,7 @@ type Props = {
   accountId: string;
   channels: Channel[];
   conversations: Conversation[];
+  noteFor?: PersonNote;
   /** Changes whenever the list of open items does. */
   mark: string | undefined;
   live: Live;
@@ -117,8 +118,8 @@ const noRuns = (answer: MyRunList) => !answer.ok;
 
 /** What waits for the person: mentions, replies, direct messages and tickets. */
 export function InboxPage(props: Props & Pick<Tickets, "myRuns">) {
-  const [mine, , refresh, failed] = useAnswer(props.myRuns, noRuns);
-  const runs = mine?.ok && !failed ? mine.runs : [];
+  const [mine, , refresh] = useAnswer(props.myRuns, noRuns);
+  const runs = mine?.ok ? mine.runs : [];
   const { mark, live } = props;
   const api = useInbox(props);
   const [place, keep] = useSavedList(props);
@@ -162,18 +163,25 @@ export function InboxPage(props: Props & Pick<Tickets, "myRuns">) {
     [live, reload, change, refresh],
   );
 
-  return (
+  const inbox = (
     <InboxList
       runs={runs}
       base={props.base}
       channels={props.channels}
       conversations={props.conversations}
+      noteFor={props.noteFor}
       view={mine ? view : undefined}
       api={api}
       onChange={(make) => change((old) => old && make(old))}
       onUndone={reload}
       keep={keep}
     />
+  );
+  return (
+    <>
+      {loadProblem("The runs that wait for you", mine, refresh)}
+      {inbox}
+    </>
   );
 }
 
@@ -236,6 +244,7 @@ export function DoneInboxPage(props: Omit<Props, "mark">) {
             base={props.base}
             channels={props.channels}
             conversations={props.conversations}
+            noteFor={props.noteFor}
             view={view}
             api={api}
             load={(before) => allDone(api, before)}
@@ -252,6 +261,7 @@ export type ListProps = {
   base: string;
   channels: Channel[];
   conversations: Conversation[];
+  noteFor?: PersonNote;
   view: Extract<InboxView, { ok: true }>;
   api: Inbox;
   onChange: (make: (old: InboxView) => InboxView) => void;
@@ -408,7 +418,12 @@ function Items(props: ItemsProps) {
             row={row}
             run={run}
             base={base}
-            where={whereIs(row, props.channels, props.conversations)}
+            where={whereIs(
+              row,
+              props.channels,
+              props.conversations,
+              props.noteFor,
+            )}
             send={() => api.setDone(row.id, !row.done)}
             onDone={() => {
               onChange((old) => markDone(old, row, !row.done));

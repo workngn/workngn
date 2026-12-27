@@ -56,7 +56,7 @@ export function SkillFiles(props: {
           {/* A long line scrolls inside the frame. The keyboard can scroll it too. */}
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls */}
           <pre className="skills-file" tabIndex={0}>
-            {showHidden(text) || "This file is empty."}
+            {showHidden(text.replaceAll("\r\n", "\n")) || "This file is empty."}
           </pre>
         </Disclosure>
       ))}

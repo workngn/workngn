@@ -346,8 +346,7 @@ func unpack(archive io.Reader, from place) (Imported, error) {
 			if err != nil {
 				return problem(err)
 			}
-			var ok bool
-			if text, ok = cleanText(string(content)); !ok {
+			if text = string(content); !goodText(text) {
 				why = NotText
 			}
 		}

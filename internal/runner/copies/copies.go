@@ -634,7 +634,8 @@ func (r *run) changeWorktrees(args ...string) error {
 		return err
 	}
 	defer unlock()
-	_, err = r.inProject(nil, append([]string{"worktree"}, args...)...)
+	// Keep the spelling of the copy's path in Git's worktree records on macOS.
+	_, err = r.inProject(nil, append([]string{"-c", "core.precomposeUnicode=false", "worktree"}, args...)...)
 	return err
 }
 

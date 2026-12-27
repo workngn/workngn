@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CopyDetails } from "./CopyDetails";
-import { Button, ErrorState, LoadingState } from "./design";
+import { Button, ErrorState, LoadingState, Note } from "./design";
 import { focusOn } from "./focus";
 
 type Problem = { message: string };
@@ -61,8 +61,28 @@ export function CantShow(props: {
   );
 }
 
+/** A missing part of a page whose other answers are still useful. */
+export function loadProblem(
+  name: string,
+  answer: { ok: true } | ({ ok: false } & Problem) | undefined,
+  reload: () => void,
+) {
+  if (!answer || answer.ok) return null;
+  return (
+    <Note kind="problem">
+      {name} can't be shown. {keepsTrying(answer.message)}{" "}
+      <TryAgain problem={answer} onTry={reload} part={name} />
+    </Note>
+  );
+}
+
 /** Says "Trying…" until the next answer, also if that is the same problem again. */
-export function TryAgain(props: { problem: Problem; onTry: () => void }) {
+export function TryAgain(props: {
+  problem: Problem;
+  onTry: () => void;
+  /** Distinguishes retries when several parts of a page failed. */
+  part?: string;
+}) {
   const [tried, setTried] = useState<Problem>();
   // Once it worked, the button is gone, and the keyboard goes on with the page.
   const used = tried !== undefined;
@@ -76,14 +96,16 @@ export function TryAgain(props: { problem: Problem; onTry: () => void }) {
     },
     [used],
   );
+  const action = tried === props.problem ? "Trying…" : "Try again";
   return (
     <Button
+      aria-label={props.part ? `${action}: ${props.part}` : undefined}
       onClick={() => {
         setTried(props.problem);
         props.onTry();
       }}
     >
-      {tried === props.problem ? "Trying…" : "Try again"}
+      {action}
     </Button>
   );
 }

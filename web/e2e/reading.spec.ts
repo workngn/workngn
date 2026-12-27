@@ -249,6 +249,7 @@ test("the buttons cover no message on a small screen", {
   await openMenu(bo.page); // closed on a screen this narrow
   await unread(bo).click();
   await bo.sees("Ana 60");
+  await expect(bo.message("Ana 1")).toBeInViewport();
   await toTheEnd(bo);
   await expect(bo.button("Go to new messages")).toBeVisible();
   const last = await bo.message("Ana 60").boundingBox();

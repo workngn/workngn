@@ -66,7 +66,7 @@ export function EditSkill(props: SkillProps) {
     return <Navigate to={`${base}/skills/${skillId}`} replace />;
   return (
     <div className="stack">
-      <title>{`Edit a skill of ${nameInList(workspace.name)} – Workngn`}</title>
+      <title>{`Edit ${skill ? nameInList(skill.name) : "a skill"} – ${nameInList(workspace.name)} – Workngn`}</title>
       {!result && <Loading />}
       {result && !result.ok && <SkillsProblem message={result.message} />}
       {skill && (

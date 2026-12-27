@@ -128,6 +128,28 @@ test("the words around the match are shown, and the match stands out", () => {
   expect(show("x".repeat(2000), "nowhere").length).toBeLessThan(330);
 });
 
+test("a number stands out in its original spelling, even far into a message", () => {
+  const text = `${"before ".repeat(100)}Room １２ is free.`;
+  const pieces = excerpt(message(1, { text }), "12");
+  expect(pieces.map((piece) => piece.text).join("")).toMatch(
+    /^…before .*Room １２ is free\.$/,
+  );
+  expect(pieces.filter((piece) => piece.match)).toEqual([
+    { text: "１２", match: true },
+  ]);
+  expect(aroundMatch("Room 12 is free.", "１２")).toEqual([
+    { text: "Room ", match: false },
+    { text: "12", match: true },
+    { text: " is free.", match: false },
+  ]);
+  expect(markMatches("🖇 résumé_１2３.pdf", "1２")).toEqual([
+    { text: "🖇 résumé_", match: false },
+    { text: "１2", match: true },
+    { text: "３.pdf", match: false },
+  ]);
+  expect(aroundMatch("Room ９12 and １３", "12")).toEqual([]);
+});
+
 const ticket = (id: string): Ticket => ({
   id,
   projectId: "p",

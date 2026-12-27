@@ -30,6 +30,7 @@ import { type LabelDraft, labelEdit } from "./labelEdits";
 import type { LabelList, TicketLabel } from "./labels";
 import type { Live } from "./live";
 import { newId } from "./messages";
+import { loadProblem } from "./NotLoaded";
 import { byName } from "./nameOrder";
 import type { ProjectChanges, Typed } from "./projectChanges";
 import type { Owner } from "./remembered";
@@ -55,7 +56,12 @@ export function useLabels(api: Tickets, live: Live, projectId: string) {
       }),
     [live, reload],
   );
-  return { labels: result?.ok ? result.labels : undefined, reload, change };
+  return {
+    labelProblem: loadProblem("Labels", result, reload),
+    labels: result?.ok ? result.labels : undefined,
+    reload,
+    change,
+  };
 }
 
 const marksOnCard = 3; // with "Needs attention" and "Blocked", which matter more
@@ -105,7 +111,7 @@ type OfTicketProps = {
 export function TicketLabels(props: OfTicketProps) {
   const { ticket, send, api, live, readOnly } = props;
   const { projectId } = ticket;
-  const { labels, reload } = useLabels(api, live, projectId);
+  const { labelProblem, labels, reload } = useLabels(api, live, projectId);
   const { chosen, choose, problem, retry, save, status } = useChoice(
     ticket,
     send,
@@ -117,7 +123,7 @@ export function TicketLabels(props: OfTicketProps) {
     flushSync(() => setAdding(undefined));
     opener.current?.focus();
   }
-  if (!labels) return null;
+  if (!labels) return labelProblem;
   if (readOnly)
     return (
       <Fact name="Labels">
@@ -403,7 +409,11 @@ type OfProjectProps = {
 /** All labels of a project, to add, change and delete them. */
 export function ProjectLabels(props: OfProjectProps) {
   const { api, live, projectId, address, readOnly, changes, saved } = props;
-  const { labels, reload, change } = useLabels(api, live, projectId);
+  const { labelProblem, labels, reload, change } = useLabels(
+    api,
+    live,
+    projectId,
+  );
   const [place, keep] = useSavedList(props.owner);
   useReturnToRow(place, !!labels);
   const [search, setSearch] = useState(place?.labelSearch ?? "");
@@ -417,7 +427,7 @@ export function ProjectLabels(props: OfProjectProps) {
   >(saved && { id: saved.original?.id ?? "new", editing: saved.original });
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
-  if (!labels) return null;
+  if (!labels) return labelProblem;
   const { matches, offer } = tagSearch(labels, search);
   const editing = readOnly ? undefined : open?.editing;
   const latest = labels.find((one) => one.id === editing?.id);

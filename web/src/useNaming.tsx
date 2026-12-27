@@ -9,6 +9,7 @@ import {
 } from "react";
 import { type Asking, whatIsAsked } from "./askingAgents";
 import { Button, ChoiceField, type Choosable, useMentionList } from "./design";
+import { TryAgain } from "./NotLoaded";
 import {
   type Chosen,
   choose,
@@ -55,16 +56,27 @@ export function useNaming(options: Options) {
   const [projectId, setProjectId] = useState(""); // for an agent that reads several here
   const [code, setCode] = useState(false); // "@" means nobody there
 
+  const offersAgents = !!asks;
+  const [problem, setProblem] = useState<{ message: string }>();
   const request = useRef(0);
   const people = useRef<Nameable>(undefined);
   const load = useCallback(async () => {
     const mine = ++request.current;
-    const found = await whoToName(channelId);
+    const found = await whoToName(channelId, people.current);
     // Without an answer, the old ones are better.
-    if (!found || (people.current && mine !== request.current)) return;
+    if (mine !== request.current && (people.current || !found)) return;
+    if (!found) {
+      setProblem({ message: "People can't be shown." });
+      return;
+    }
+    setProblem(
+      offersAgents && found.agentProblem
+        ? { message: "The agents can't be shown." }
+        : undefined,
+    );
     people.current = found;
     setPeople(found);
-  }, [whoToName, channelId]);
+  }, [whoToName, channelId, offersAgents]);
   useEffect(() => {
     // The channel list can change while the box still has focus.
     if (request.current) void load();
@@ -262,6 +274,15 @@ export function useNaming(options: Options) {
     describedBy: lines.length > 0 ? id : undefined,
     line: (
       <>
+        {problem &&
+          !code &&
+          (/(?:^|\s)@(?=\s|$)/.test(text) ||
+            startsByHand({ text, names }).length > 0 ||
+            mustKnow) && (
+            <p className="told" role="status">
+              {problem.message} <TryAgain problem={problem} onTry={load} />
+            </p>
+          )}
         {asks && readers && (
           <p className="told quiet" aria-live="polite">
             {reply && "Replies here stay together, in a thread. "}

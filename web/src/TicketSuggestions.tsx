@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { AgentWord, Button, Buttons, Card, Note } from "./design";
 import { focusOn, onFocusLost } from "./focus";
 import type { Live } from "./live";
+import { loadProblem } from "./NotLoaded";
 import { placeOfRun } from "./runWords";
 import { showHidden } from "./showHidden";
 import {
@@ -118,6 +119,7 @@ export function TicketSuggestions(props: Props) {
       <p className="w-hidden-text" role="status" ref={place}>
         {news}
       </p>
+      {loadProblem("Suggested changes", result, reload)}
       {(list.length > 0 || problem) && (
         <section aria-labelledby={id}>
           <h2 id={id}>Suggested by agents</h2>

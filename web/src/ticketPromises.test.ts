@@ -78,3 +78,18 @@ test.fails("My work shows how long a short run worked", () => {
   const html = renderToStaticMarkup(createElement(RunFacts, { run }));
   expect(html).toContain("less than 1 min");
 });
+
+test("My work distinguishes a missing coding tool from a queue", () => {
+  const words = (waiting: string) => {
+    const run = {
+      ticket: ticket("waiting"),
+      number: 1,
+      since: "2025-12-25T23:10:00Z",
+      waiting,
+    } as MyRun;
+    return renderToStaticMarkup(createElement(RunFacts, { run }));
+  };
+  expect(words("missing-claude")).toContain("Claude Code is missing");
+  expect(words("missing-codex")).toContain("Codex is missing");
+  expect(words("turn")).toContain("It waits for its turn.");
+});

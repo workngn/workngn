@@ -14,6 +14,8 @@ export type Jump = {
   /** Such as "c/123". It says the same place in every list. */
   key: string;
   name: string;
+  /** The name without joining dates, for matching and ranking. */
+  matchName?: string;
   /** What kind of place it is, in words. */
   note: string;
   sign:
@@ -48,13 +50,15 @@ type Here = {
 export function placesOf(here: Here): Jump[] {
   const { base, conversations } = here;
   const others = here.people.filter(({ id }) => id !== here.accountId);
-  const noteFor = personNotes(others);
+  const noteFor = personNotes(here.people);
   const withOne = new Map(
-    conversations.flatMap(({ id, people }) =>
-      people.length === 1 && people[0] ? [[people[0].id, id] as const] : [],
+    conversations.flatMap((one) =>
+      one.people.length === 1 && one.people[0]
+        ? [[one.people[0].id, one] as const]
+        : [],
     ),
   );
-  const listed = new Set(others.map(({ id }) => withOne.get(id)));
+  const listed = new Set(others.map(({ id }) => withOne.get(id)?.id));
   return [
     ...here.channels.map(
       ({ id, name, archived, private: hidden }): Jump => ({
@@ -69,11 +73,14 @@ export function placesOf(here: Here): Jump[] {
       const { id, name } = person;
       const conversation = withOne.get(id);
       return {
-        key: conversation ? `c/${conversation}` : `person/${id}`,
-        name,
-        note: noteFor(person) ?? "Person",
+        key: conversation ? `c/${conversation.id}` : `person/${id}`,
+        matchName: name,
+        name: conversation ? namesOf(conversation, noteFor) : name,
+        note: conversation ? "Person" : (noteFor(person) ?? "Person"),
         sign: "person",
-        ...(conversation ? { to: `${base}/c/${conversation}` } : { start: id }),
+        ...(conversation
+          ? { to: `${base}/c/${conversation.id}` }
+          : { start: id }),
       };
     }),
     ...conversations
@@ -81,7 +88,8 @@ export function placesOf(here: Here): Jump[] {
       .map(
         (one): Jump => ({
           key: `c/${one.id}`,
-          name: namesOf(one),
+          name: namesOf(one, noteFor),
+          matchName: namesOf(one),
           note: "Direct message",
           sign: one.people.length > 1 ? "group" : "person",
           others: one.people.length,
@@ -159,7 +167,7 @@ export function findPlaces(
   let local = 0;
   let workspaces = 0;
   return places
-    .map((place) => ({ place, name: plain(place.name) }))
+    .map((place) => ({ place, name: plain(place.matchName ?? place.name) }))
     .filter(({ name }) => words.every((word) => name.includes(word)))
     .map(({ place, name }) => ({ place, rank: rank(name) }))
     .sort((a, b) => a.rank - b.rank || used(a.place) - used(b.place))
