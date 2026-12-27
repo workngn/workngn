@@ -273,8 +273,9 @@ function StartQuestion({
           />
           {command && (
             <Note>
-              For real Codex runs, the computer’s owner has two terminal
-              options.
+              To approve {name}, open Coding tools in the desktop app and enter
+              the ticket number if the Codex form is available. The computer’s
+              owner can also use a terminal.
               <br />
               <code>{command}</code> signs in with ChatGPT for this ticket only.
               <br />

@@ -242,7 +242,10 @@ function show(view) {
   if (part === "service") service(view.service);
   if (part === "trust") trust(view.service);
   if (part === "coding") coding(view.coding);
+  else if (before === "coding" || before === "untool") codexControls();
   if (part === "tool") tool(view.coding);
+  if (part === "working")
+    toolProgress(view.page === "coding" ? view.coding : undefined);
   if (part === "quit") quit(view.computer, before);
   if (part === "updates") updates(view.updates, before);
   if (view.page === "backups") backups(view.backups);
@@ -1205,6 +1208,7 @@ function coding(now) {
   one("o-text").hidden = !one("o-text").textContent;
   refresh("coding", [one("o-list"), list.map(toolRow)]);
   one("o-list").hidden = !list.length;
+  codexControls(state === "list" ? list : []);
   one("o-others").hidden = !others.length;
   replaceIfChanged(
     document.querySelector("#o-others ul"),
@@ -1250,6 +1254,62 @@ function toolRow(now) {
   return row;
 }
 const connectTool = (tool) => once("own_connect_tool", { tool }, keepTools);
+// Keep the field outside the refreshed rows so a new list doesn't replace
+// what the owner is typing. Drop it as soon as approval is unavailable.
+function codexControls(list = []) {
+  const codex = list.find(
+    (item) =>
+      item.tool === "codex" &&
+      item.connected === true &&
+      item.codexApproval === true,
+  );
+  const focused = document.activeElement;
+  const ready = codex?.ready === true;
+  one("o-codex").hidden = !codex;
+  one("o-approval").hidden = !ready;
+  if (!ready) {
+    one("o-ticket").value = "";
+    ticketProblem("");
+  }
+  const lostFocus =
+    (!codex && focused === one("o-forget")) ||
+    (!ready && [one("o-ticket"), one("o-approve")].includes(focused));
+  if (lostFocus && shown === "coding") document.querySelector("#coding h1").focus();
+}
+function ticketProblem(problem) {
+  one("o-ticket-problem").textContent = problem;
+  one("o-ticket").setAttribute("aria-invalid", String(!!problem));
+}
+// Match the runner's ticket number exactly. Never shorten or correct a target.
+const ticketNumber = /^[A-Z][A-Z0-9]{0,19}-[1-9][0-9]{0,18}$/;
+one("o-ticket").addEventListener("input", () => ticketProblem(""));
+one("o-codex").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (shown !== "coding" || one("o-approval").hidden) return;
+  const ticket = one("o-ticket").value;
+  if (!ticketNumber.test(ticket)) {
+    ticketProblem("Use uppercase letters and a number without leading zeros, like APP-1.");
+    one("o-ticket").focus();
+    return;
+  }
+  once("own_codex", { action: "approve", ticket }, menuProblem);
+});
+one("o-forget").addEventListener("click", () => {
+  if (shown === "coding" && !one("o-codex").hidden)
+    once("own_codex", { action: "forget", ticket: "" }, menuProblem);
+});
+function toolProgress({ action, ticket } = {}) {
+  const signingIn = action === "approve" && ticketNumber.test(ticket);
+  tell(
+    "working-title",
+    signingIn
+      ? `Checking your Codex sign-in for ${ticket}…`
+      : action === "forget"
+        ? "Forgetting the Codex sign-in…"
+        : "One moment…",
+  );
+  one("working-hint").hidden = !signingIn;
+}
 /** Back to the list, perhaps with the reason why something didn't work. */
 function keepTools(problem = "") {
   enter("coding");
@@ -1285,21 +1345,47 @@ for (const id of ["s-coding", "o-again"])
 one("o-back").addEventListener("click", () =>
   once("own_setup", undefined, menuProblem),
 );
-function tool({ number, question: now, risks }) {
-  one("m-title").textContent = `May agents on this computer use ${now.name}?`;
+function toolLabels(name, action, ticket) {
+  if (!action && !ticket)
+    return {
+      title: `May agents on this computer use ${name}?`,
+      no: "Don't connect",
+      yes: `Connect ${name}`,
+    };
+  if (name === "Codex" && action === "approve" && ticketNumber.test(ticket))
+    return {
+      title: `Approve ${ticket} for Codex?`,
+      no: "Cancel",
+      yes: `Approve ${ticket}`,
+    };
+  if (name === "Codex" && action === "forget" && ticket === "")
+    return {
+      title: "Forget the Codex sign-in?",
+      no: "Keep sign-in",
+      yes: "Forget sign-in",
+    };
+  return { title: "Can't confirm this request", no: "Cancel", yes: "" };
+}
+function tool({ number, question: now, risks, action, ticket }) {
+  const { title, no, yes } = toolLabels(now.name, action, ticket);
+  one("m-title").textContent = title;
   one("m-version").textContent = `Version ${now.version}`;
   one("m-version").hidden = !now.version;
   one("m-problem").textContent = now.problem;
   one("m-problem").hidden = !now.problem;
   one("m-risks").replaceChildren(...risks.map((risk) => make("li", "", risk)));
-  one("m-yes").textContent = `Connect ${now.name}`;
+  one("m-no").textContent = no;
+  one("m-yes").textContent = yes;
+  one("m-yes").hidden = !yes;
+  one("m-yes").classList.toggle("w-button-main", action !== "forget");
+  one("m-no").classList.toggle("w-button-main", action === "forget");
   asked.number = number;
   wait();
   scrollTo(0, 0);
   one("m-title").focus();
 }
 one("m-yes").addEventListener("click", () => {
-  if (performance.now() - asked.since > 1000)
+  if (!one("m-yes").hidden && performance.now() - asked.since > 1000)
     once("own_answer_tool", { number: asked.number, yes: true }, menuProblem);
 });
 one("m-no").addEventListener("click", () =>

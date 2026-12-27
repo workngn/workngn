@@ -461,3 +461,22 @@ func TestLines(t *testing.T) {
 		}
 	}
 }
+
+func TestDesktopBrowserStreams(t *testing.T) {
+	home := aFolder(t)
+	out, err := exec.CommandContext(t.Context(), self(t), "quiet-check", home).CombinedOutput()
+	if err != nil || len(out) != 0 || !privateLogin(home) {
+		t.Fatal("unexpected output or missing sign-in", err)
+	}
+}
+
+func TestCodexLookBeforeSignIn(t *testing.T) {
+	home := filepath.Join(aFolder(t), "new")
+	c := Tool{Helper: []string{self(t), "helper"}, Home: home, Find: func(string) (string, error) { return self(t), nil }}
+	if c.Look(t.Context()).State != tool.Ready {
+		t.Fatal("version check failed")
+	}
+	if _, err := os.Stat(home); !os.IsNotExist(err) {
+		t.Fatal("version check created the future sign-in folder")
+	}
+}

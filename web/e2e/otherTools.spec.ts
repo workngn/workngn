@@ -157,6 +157,9 @@ async function wholeTicket(
   await expect(main(ana)).toContainText(words);
   await expect(main(ana)).toContainText(warning);
   if (words.includes("Codex")) {
+    await expect(main(ana)).toContainText(
+      "To approve PAY-1, open Coding tools",
+    );
     await expect(main(ana)).toContainText("workngn-runner codex-sign-in PAY-1");
     await expect(main(ana)).toContainText("workngn-runner codex-approve PAY-1");
     await expect(main(ana)).toContainText("workngn-runner codex-forget");

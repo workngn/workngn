@@ -70,7 +70,14 @@ func (t Tool) Look(ctx context.Context) tool.Found {
 	if err != nil || tool.OnlyPretend(path) != nil {
 		return tool.Found{State: tool.Unclear}
 	}
-	out, err := programs.Ask(ctx, t.Helper, environment(os.Getenv, t.Home, os.TempDir()), path, "--version")
+	// A launcher may create caches in HOME before we have even connected
+	// the tool. Keep those files and permissions away from sign-in folders.
+	probe, err := os.MkdirTemp("", "workngn-codex-version-")
+	if err != nil {
+		return tool.Found{State: tool.Unclear}
+	}
+	defer os.RemoveAll(probe)
+	out, err := programs.Ask(ctx, t.Helper, environment(os.Getenv, probe, probe), path, "--version")
 	found := versionText.FindStringSubmatch(out)
 	if err != nil || found == nil {
 		return tool.Found{State: tool.Unclear}

@@ -24,6 +24,8 @@ pub struct Shown {
     number: u32,
     question: Tool,
     risks: Vec<String>,
+    action: String,
+    ticket: String,
 }
 
 #[derive(Serialize, Clone, Default, Debug, PartialEq)]
@@ -35,6 +37,8 @@ pub struct Tool {
     connected: bool,
     /// Whether the runner would ask about it.
     ready: bool,
+    #[serde(rename = "codexApproval")]
+    codex_approval: bool,
 }
 
 #[derive(Default)]
@@ -44,6 +48,79 @@ struct Inside {
     number: u32,
     /// The runner is at work on this right now. There is never a second one.
     busy: bool,
+    codex: Codex,
+}
+
+/// Only the runner and this process know the challenge. The window gets a question number.
+#[derive(Default)]
+enum Codex {
+    #[default]
+    Idle,
+    Waiting,
+    Asked(String),
+    Answered,
+    Stopped,
+}
+
+fn valid_ticket(ticket: &str) -> bool {
+    let Some((prefix, number)) = ticket.split_once('-') else { return false };
+    (1..=20).contains(&prefix.len()) && prefix.as_bytes()[0].is_ascii_uppercase()
+        && prefix.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        && (1..=19).contains(&number.len()) && !number.starts_with('0') && number.bytes().all(|c| c.is_ascii_digit())
+}
+
+impl Inside {
+    fn reserve_codex(&mut self, action: &str, ticket: &str) -> bool {
+        let valid = match action {
+            "approve" => valid_ticket(ticket),
+            "forget" => ticket.is_empty(),
+            _ => false,
+        };
+        let offered = self.shown.list.iter().any(|one| one.tool == "codex" && one.connected && one.codex_approval && (action == "forget" || one.ready));
+        if self.busy || self.shown.state != "list" || !valid || !offered {
+            return false;
+        }
+        self.busy = true;
+        self.codex = Codex::Waiting;
+        self.shown = Shown { action: action.into(), ticket: ticket.into(), ..working() };
+        true
+    }
+
+    fn ask_codex(&mut self, mut message: Message) -> bool {
+        if !matches!(self.codex, Codex::Waiting) || message.kind != "codexQuestion" || message.tool != "codex" || message.name != "Codex"
+            || message.action != self.shown.action || message.ticket.as_deref() != Some(&self.shown.ticket)
+            || message.challenge.len() != 64 || !message.challenge.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+        {
+            return false;
+        }
+        let challenge = std::mem::take(&mut message.challenge);
+        let Some(shown) = question(message) else { return false };
+        self.number += 1;
+        self.shown = Shown { number: self.number, action: self.shown.action.clone(), ticket: self.shown.ticket.clone(), ..shown };
+        self.codex = Codex::Asked(challenge);
+        true
+    }
+
+    fn leave(&mut self) {
+        if self.shown.state == "question" || !self.shown.action.is_empty() {
+            stop(self);
+        }
+    }
+
+    fn reply(&mut self, number: u32, yes: bool) -> Option<serde_json::Value> {
+        if self.shown.state != "question" || self.shown.number != number {
+            return None;
+        }
+        let mut answer = serde_json::json!({ "kind": "answer", "yes": yes });
+        if let Codex::Asked(challenge) = &mut self.codex {
+            answer["challenge"] = std::mem::take(challenge).into();
+            self.codex = Codex::Answered;
+        } else if !self.shown.action.is_empty() {
+            return None;
+        }
+        self.shown = Shown { action: self.shown.action.clone(), ticket: self.shown.ticket.clone(), ..working() };
+        Some(answer)
+    }
 }
 
 #[derive(Default)]
@@ -82,6 +159,9 @@ fn working() -> Shown {
 /// Looks again, in the background. `text` stays above what it finds.
 pub fn look(app: &AppHandle, text: String) {
     let busy = app.state::<Coding>().with(|i| {
+        if i.busy && !i.shown.action.is_empty() {
+            return true;
+        }
         i.shown = Shown { state: "looking", text, ..Default::default() };
         std::mem::replace(&mut i.busy, true)
     });
@@ -133,9 +213,41 @@ pub fn disconnect(app: &AppHandle, tool: String) -> bool {
     true
 }
 
+/// The runner asks one question, then waits for a browser sign-in if necessary.
+pub fn codex(app: &AppHandle, action: String, ticket: String) -> bool {
+    if !app.state::<Coding>().with(|i| i.reserve_codex(&action, &ticket)) {
+        return false;
+    }
+    work(app, move |app| {
+        let words: &[&str] = match action.as_str() {
+            "approve" => &["codex-approve", &ticket, "--app"],
+            _ => &["codex-forget", "--app"],
+        };
+        let mut invalid = false;
+        let end = talk(app, words, |message| {
+            if message.kind == "closed" {
+                app.state::<Coding>().with(|i| {
+                    if matches!(i.codex, Codex::Asked(_)) {
+                        stop(i);
+                    }
+                });
+                return;
+            }
+            let shown = app.state::<Coding>().with(|i| i.ask_codex(message));
+            if !shown || !shell::coding_changed(app) {
+                invalid = true;
+                app.state::<Coding>().with(stop);
+            }
+        });
+        if invalid { "The Codex question couldn't be shown safely.".into() } else { said(end, "") }
+    });
+    true
+}
+
 fn read(message: Message) -> Tool {
     let text = |text: &str| cut(text, 1000);
     Tool {
+        codex_approval: message.tool == "codex" && message.connected && message.codex_approval,
         tool: message.tool,
         name: text(&message.name),
         version: text(&message.version),
@@ -153,7 +265,7 @@ fn list(message: Message) -> Shown {
 /// What to show for a question, or nothing if that can't be done in full. A yes must never count for something hidden.
 fn question(message: Message) -> Option<Shown> {
     let whole = |text: &String| cut(text, 1000) == *text;
-    let said = |text: &String| !text.is_empty() && whole(text);
+    let said = |text: &String| !text.trim().is_empty() && whole(text);
     let all = said(&message.name) && whole(&message.version) && whole(&message.problem) && !message.risks.is_empty() && message.risks.iter().all(said);
     let risks = message.risks.clone();
     all.then(|| Shown { state: "question", question: read(message), risks, ..Default::default() })
@@ -181,13 +293,13 @@ fn hear(app: &AppHandle, message: Message) -> bool {
 
 /// An answer counts once, and only for the question on the screen.
 pub fn answer(app: &AppHandle, number: u32, yes: bool) {
+    if !shell::coding_seen(app) {
+        return;
+    }
     let counts = app.state::<Coding>().with(|i| {
-        let counts = i.shown.state == "question" && i.shown.number == number;
-        if counts {
-            i.shown = working();
-            tell(i, &serde_json::json!({ "kind": "answer", "yes": yes }).to_string());
-        }
-        counts
+        let Some(answer) = i.reply(number, yes) else { return false };
+        tell(i, &answer.to_string());
+        true
     });
     if counts {
         shell::coding_changed(app);
@@ -196,14 +308,16 @@ pub fn answer(app: &AppHandle, number: u32, yes: bool) {
 
 /// Closing the window, or showing something else in it, is no yes. What already got one stays connected.
 pub fn closed(app: &AppHandle) {
-    if app.state::<Coding>().asks() {
-        app.state::<Coding>().with(stop);
-    }
+    app.state::<Coding>().with(Inside::leave);
 }
 
 fn stop(inside: &mut Inside) {
+    if !matches!(inside.codex, Codex::Idle) {
+        inside.codex = Codex::Stopped;
+    }
     inside.shown = working();
     tell(inside, "{\"kind\":\"stop\"}");
+    inside.input = None;
 }
 
 /// Does it in the background, and then looks again, with a sentence about how it ended.
@@ -211,7 +325,10 @@ fn work(app: &AppHandle, what: impl FnOnce(&AppHandle) -> String + Send + 'stati
     let app = app.clone();
     thread::spawn(move || {
         let text = what(&app);
-        app.state::<Coding>().with(|i| i.busy = false);
+        app.state::<Coding>().with(|i| {
+            i.busy = false;
+            i.codex = Codex::Idle;
+        });
         if shell::coding_seen(&app) {
             look(&app, text);
         }
@@ -220,7 +337,11 @@ fn work(app: &AppHandle, what: impl FnOnce(&AppHandle) -> String + Send + 'stati
 
 fn talk(app: &AppHandle, words: &[&str], hear: impl FnMut(Message)) -> End {
     // The input stays open until the runner has ended, because a closed one means stop.
-    computer::run(channel::RUNNER, words, |input| app.state::<Coding>().with(|i| i.input = input), hear)
+    let keep = |input: Option<ChildStdin>| app.state::<Coding>().with(|i| {
+        // The window may already have closed while the process was starting.
+        i.input = input.filter(|_| !matches!(i.codex, Codex::Stopped));
+    });
+    computer::run(channel::RUNNER, words, keep, hear)
 }
 
 fn tell(inside: &mut Inside, line: &str) {
@@ -278,5 +399,109 @@ mod tests {
             assert!(!can(Some(tool), connected), "{tool}");
         }
         assert!(!Coding::default().reserve(None, false), "there is no list yet");
+    }
+
+    fn available() -> Inside {
+        let shown = list(message(r#"{"kind":"codingTools","list":[{"tool":"codex","name":"Codex","state":"ready","connected":true,"codexApproval":true}]}"#));
+        Inside { shown, ..Default::default() }
+    }
+
+    fn approval() -> Message {
+        Message {
+            kind: "codexQuestion".into(), name: "Codex".into(), tool: "codex".into(), action: "approve".into(),
+            ticket: Some("APP-1".into()), risks: vec!["Uses your plan.".into()], challenge: "a".repeat(64), ..Default::default()
+        }
+    }
+
+    #[test]
+    fn codex_requires_a_current_offer_and_exact_ticket() {
+        let mut i = available();
+        assert_eq!(serde_json::to_value(&i.shown.list[0]).unwrap()["codexApproval"], true);
+        for ticket in ["", "APP-0", "APP-01", "APP-1\n", "--app", "X-1 --app", "app-1", "1A-1", "APP-1-2", "APP-١", "A12345678901234567890-1", "X-12345678901234567890"] {
+            assert!(!i.reserve_codex("approve", ticket));
+        }
+        assert!(!i.reserve_codex("forget", "APP-1"));
+        assert!(!i.reserve_codex("connect", "APP-1"));
+        assert!(i.reserve_codex("approve", "A1234567890123456789-1234567890123456789"));
+        assert!(!i.reserve_codex("forget", ""));
+        let mut i = available();
+        i.shown.list[0] = read(message(r#"{"tool":"codex","connected":true,"state":"ready"}"#));
+        assert!(!i.reserve_codex("approve", "X-1"));
+        assert!(!i.reserve_codex("forget", ""));
+        let mut i = available();
+        i.shown.list[0].connected = false;
+        assert!(!i.reserve_codex("approve", "X-1"));
+        let mut i = available();
+        i.shown.list[0].ready = false;
+        assert!(!i.reserve_codex("approve", "X-1"));
+        assert!(i.reserve_codex("forget", ""));
+    }
+
+    #[test]
+    fn codex_checks_the_question_and_keeps_the_challenge_private() {
+        let mut i = available();
+        assert!(i.reserve_codex("approve", "APP-1"));
+        assert!(i.ask_codex(approval()));
+        let shown = serde_json::to_value(&i.shown).unwrap();
+        assert_eq!(shown["action"], "approve");
+        assert_eq!(shown["ticket"], "APP-1");
+        assert!(!shown.to_string().contains("challenge") && !shown.to_string().contains(&"a".repeat(64)));
+        assert!(i.reply(0, true).is_none());
+        let number = i.shown.number;
+        assert_eq!(i.reply(number, true).unwrap(), serde_json::json!({"kind":"answer","yes":true,"challenge":"a".repeat(64)}));
+        assert!(i.reply(number, true).is_none());
+        assert_eq!(i.shown.action, "approve");
+        assert_eq!(i.shown.ticket, "APP-1");
+        assert!(!i.ask_codex(approval()));
+        i.leave();
+        assert!(matches!(i.codex, Codex::Stopped));
+        assert!(!i.ask_codex(approval()));
+        let mut i = available();
+        assert!(i.reserve_codex("forget", ""));
+        assert!(!i.ask_codex(approval()));
+        assert!(i.ask_codex(Message { action: "forget".into(), ticket: Some(String::new()), ..approval() }));
+        let number = i.shown.number;
+        i.leave();
+        assert!(i.reply(number, true).is_none());
+    }
+
+    #[test]
+    fn closing_before_the_question_cancels_and_a_no_uses_the_right_challenge() {
+        let mut i = available();
+        assert!(i.reserve_codex("approve", "APP-1"));
+        i.leave();
+        assert!(matches!(i.codex, Codex::Stopped));
+        assert!(!i.ask_codex(approval()));
+        let mut i = available();
+        assert!(i.reserve_codex("approve", "APP-1"));
+        assert!(i.ask_codex(approval()));
+        let number = i.shown.number;
+        assert_eq!(i.reply(number, false).unwrap(), serde_json::json!({"kind":"answer","yes":false,"challenge":"a".repeat(64)}));
+        assert!(i.reply(number, true).is_none());
+        let mut ordinary = Inside { shown: Shown { state: "question", ..Default::default() }, ..Default::default() };
+        assert_eq!(ordinary.reply(0, true).unwrap(), serde_json::json!({"kind":"answer","yes":true}));
+    }
+
+    #[test]
+    fn codex_refuses_changed_or_incomplete_questions() {
+        for question in [
+            Message { kind: "codingToolQuestion".into(), ..approval() },
+            Message { action: "forget".into(), ..approval() },
+            Message { ticket: Some("APP-2".into()), ..approval() },
+            Message { ticket: None, ..approval() },
+            Message { tool: "claude".into(), ..approval() },
+            Message { name: "Claude".into(), ..approval() },
+            Message { challenge: "a".repeat(63), ..approval() },
+            Message { challenge: "A".repeat(64), ..approval() },
+            Message { challenge: "x".repeat(64), ..approval() },
+            Message { risks: vec![], ..approval() },
+            Message { risks: vec![" ".into()], ..approval() },
+            Message { risks: vec!["x".repeat(1001)], ..approval() },
+        ] {
+            let mut i = available();
+            assert!(i.reserve_codex("approve", "APP-1"));
+            assert!(!i.ask_codex(question));
+            assert!(i.reply(i.shown.number, true).is_none());
+        }
     }
 }

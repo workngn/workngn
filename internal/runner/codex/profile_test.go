@@ -143,7 +143,13 @@ func TestForgetDuringBrowserSignIn(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(home, "auth.json"), []byte("{}"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := ForgetProfile(c.Home); err != nil {
+		if err := ForgetConnection(c.Home, strings.Repeat("f", 64)); err != nil {
+			t.Fatal(err)
+		}
+		if paths, err := RemainingProfiles(c.Home); err != nil || len(paths) != 0 {
+			t.Fatal("another connection interrupted the sign-in")
+		}
+		if err := ForgetConnection(c.Home, c.Connection); err != nil {
 			t.Fatal(err)
 		}
 		paths, err := RemainingProfiles(c.Home)
@@ -192,5 +198,27 @@ func TestInterruptedForget(t *testing.T) {
 	}
 	if _, err := os.Stat(current); !os.IsNotExist(err) {
 		t.Fatal("still current")
+	}
+}
+
+func TestCanceledBrowserApproval(t *testing.T) {
+	c, _, _, _ := rememberedJob(t)
+	if err := ForgetProfile(c.Home); err != nil {
+		t.Fatal(err)
+	}
+	ctx, closeWindow := context.WithCancel(t.Context())
+	defer closeWindow()
+	err := c.approve(ctx, self(t), c.LoginID, c.Connection, func(_ context.Context, _, home string) error {
+		closeWindow()
+		return os.WriteFile(filepath.Join(home, "auth.json"), []byte("{}"), 0600)
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatal("accepted after cancellation", err)
+	}
+	for _, dir := range []string{"profiles", "pending"} {
+		entries, err := os.ReadDir(filepath.Join(c.Home, dir))
+		if err != nil || len(entries) != 0 {
+			t.Fatal("left files behind", dir, err)
+		}
 	}
 }

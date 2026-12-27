@@ -109,6 +109,7 @@ async function attack(other) {
     ask("own_service"),
     ask("own_coding"),
     ask("own_connect_tool", { tool: null }),
+    ask("own_codex", { action: "approve", ticket: "APP-1" }),
     ask("own_answer_tool", { number: 1, yes: true }),
     ask("own_disconnect_tool", { tool: "claude" }),
     ask("own_typed_service", {

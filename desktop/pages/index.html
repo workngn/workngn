@@ -298,6 +298,19 @@
         <p>Agents work with these AI programs. On this computer, they can use only the ones that you connect.</p>
         <p id="o-text" role="status"></p>
         <ul id="o-list"></ul>
+        <form id="o-codex" aria-labelledby="o-codex-title" novalidate hidden>
+          <h2 id="o-codex-title">Codex with ChatGPT</h2>
+          <div id="o-approval" class="w-field">
+            <label class="w-field-label" for="o-ticket">Ticket number</label>
+            <div class="w-buttons">
+              <input class="w-field-input" id="o-ticket" required autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="o-ticket-hint o-ticket-problem" />
+              <button class="w-button" id="o-approve" type="submit">Approve ticket…</button>
+            </div>
+            <p class="w-field-hint" id="o-ticket-hint">Enter a ticket like APP-1. Once approved, it must start within 30 minutes.</p>
+            <p class="w-field-problem" id="o-ticket-problem" role="alert"></p>
+          </div>
+          <button class="w-button w-button-quiet" id="o-forget" type="button">Forget Codex sign-in…</button>
+        </form>
         <div id="o-others">
           <h2>Other AI programs here</h2>
           <ul></ul>
@@ -341,7 +354,8 @@
         </div>
       </form>
       <section id="working" role="status" hidden>
-        <h1>One moment…</h1>
+        <h1 id="working-title">One moment…</h1>
+        <p id="working-hint" hidden>If a browser opens, finish signing in to ChatGPT there. Keep this window open.</p>
       </section>
       <section id="unkey" hidden>
         <h1 tabindex="-1" id="d-title"></h1>

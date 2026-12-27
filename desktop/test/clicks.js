@@ -294,6 +294,30 @@ setInterval(() => {
     way = "lists";
     return click("s-coding");
   }
+  if (person === "Tools approve" || person === "Tools forget") {
+    const approve = person === "Tools approve";
+    if (seen("coding") && seen("o-codex")) {
+      if (way === "lists") {
+        way = "opens";
+        document.getElementById("o-ticket").value = "APP-1";
+        return click(approve ? "o-approve" : "o-forget");
+      }
+      if (way === "sent" && text("o-text") === "It worked.") {
+        way = "done";
+        click("o-again");
+      }
+    }
+    if (
+      seen("tool") &&
+      text("m-title") ===
+        (approve ? "Approve APP-1 for Codex?" : "Forget the Codex sign-in?") &&
+      text("m-risks").includes("Only this connection.")
+    ) {
+      way = "sent";
+      click("m-yes");
+    }
+    return;
+  }
   if (seen("coding")) {
     const wanted = {
       all: "Connect all…",
