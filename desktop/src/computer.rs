@@ -116,7 +116,7 @@ pub struct Rules {
 /// What the app's own window shows about this computer. The texts can come from other people.
 #[derive(Serialize, Clone, Default, Debug)]
 pub struct Shown {
-    /// Empty until the runner has said for the first time how it is, then "none", "connecting", "question", "online", "offline", "stopped" or "unsupported"
+    /// Empty until the runner has said for the first time how it is, then "none", "connecting", "question", "online", "waiting", "offline", "stopped" or "unsupported"
     pub state: &'static str,
     /// Which question this is, so that a click can never answer another one.
     pub number: u32,
@@ -171,7 +171,7 @@ impl Computer {
             thread::sleep(Duration::from_millis(20));
         }
         let shown = self.shown();
-        let known = matches!(shown.state, "online" | "offline" | "stopped");
+        let known = matches!(shown.state, "online" | "waiting" | "offline" | "stopped");
         let same = Url::parse(&shown.server).is_ok_and(|url| url.origin() == server.origin());
         (known && same, !matches!(shown.state, "" | "unsupported"))
     }
@@ -362,7 +362,7 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
             set(app, |s| s.work.clear()); // no runner, no agent
         }
         if still_ends(&end, begin.elapsed()) {
-            set(app, |s| (s.state, s.text) = ("offline", "The last agent's work is still being saved, or the runner is open in a terminal. The app keeps trying.".into()));
+            set(app, |s| (s.state, s.text) = ("waiting", String::new()));
             thread::sleep(Duration::from_secs(2));
             if quitting() {
                 return;
@@ -411,7 +411,7 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
 pub fn rest(app: &AppHandle) -> bool {
     let computer = app.state::<Computer>();
     let asked = computer.with(|i| {
-        let may = i.busy && i.shown.work.is_empty() && matches!(i.shown.state, "online" | "offline");
+        let may = i.busy && i.shown.work.is_empty() && matches!(i.shown.state, "online" | "waiting" | "offline");
         if may {
             say(i, r#"{"kind":"stop"}"#);
         }
