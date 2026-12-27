@@ -6,7 +6,7 @@ import { Button, Buttons, Disclosure, Note, Question } from "./design";
 import { RunModel } from "./ModelFields";
 import { NotYet } from "./NotYet";
 import { beforeStart } from "./offlineAgent";
-import { runnerName } from "./runnerName";
+import { appName, runnerName } from "./runnerName";
 import {
   codexCommand,
   getsWords,
@@ -273,23 +273,17 @@ function StartQuestion({
           />
           {command && (
             <Note>
-              For real Codex runs, the computer’s owner has two terminal
-              options.
-              <br />
-              <code>{command}</code> signs in with ChatGPT for this ticket only.
-              <br />
-              <code>
-                {runnerName(computer)} codex-approve {name}
-              </code>{" "}
-              remembers a sign-in for this Workngn connection. Sign in once with
-              ChatGPT, then approve each ticket locally while the sign-in is
-              valid. Only one run at a time can use it.{" "}
-              <code>{runnerName(computer)} codex-forget</code> ends future
-              feedback on these tickets. Work in progress continues.
+              The computer’s owner approves {name} locally. In the{" "}
+              {appName(computer)} app, open This Computer… → Check programs →
+              Coding tools. If Approve ticket is available, enter {name} and
+              choose it. Sign in with ChatGPT when prompted. This page can’t
+              check or grant approval.
               <br />
               Anyone who can start this ticket can use the approval within 30
-              minutes. Feedback uses the same session. This uses the owner’s
-              plan and may use credits. Dollar limits are estimates.
+              minutes. If it expires before the run starts, approve it again.
+              Feedback uses the same session. Only one run at a time can use a
+              remembered sign-in. This uses the owner’s plan and may use
+              credits. Dollar limits are estimates.
             </Note>
           )}
           {preview.leaves && <Note>{leavesWords(preview)}</Note>}
@@ -301,6 +295,24 @@ function StartQuestion({
       }
       afterDetail={
         <>
+          {command && (
+            <Disclosure name="Codex terminal commands">
+              <p>
+                <code>{command}</code> signs in for this ticket only.
+              </p>
+              <p>
+                <code>
+                  {runnerName(computer)} codex-approve {name}
+                </code>{" "}
+                remembers a separate ChatGPT sign-in for this connection.
+                Approve each ticket locally.
+              </p>
+              <p>
+                <code>{runnerName(computer)} codex-forget</code> ends future
+                feedback using this sign-in. Work in progress continues.
+              </p>
+            </Disclosure>
+          )}
           <RunModel
             tool={preview.start.tool}
             own={preview.start.model}
