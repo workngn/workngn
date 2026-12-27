@@ -33,7 +33,7 @@ import { useAnswer } from "./useAnswer";
 import { useLinkedMessage } from "./useLinkedMessage";
 import { WorkspaceTitle } from "./WorkspaceTitle";
 import { WriteBox } from "./WriteBox";
-import { personChoices } from "./whoToName";
+import { personChoices, personNotes } from "./whoToName";
 import "./direct.css";
 
 type PlaceProps = Chat & {
@@ -76,11 +76,14 @@ export function ConversationPage(all: PlaceProps) {
 type OpenProps = Chat & { base: string; open: Conversation };
 
 function OpenConversation({ base, open, ...chat }: OpenProps) {
-  const members = useDirectMembers(chat, !open.lastAt);
+  const members = useDirectMembers(chat);
   if (!open.lastAt && members?.ok)
     open = emptyConversation(open, members.members);
   const { id, closed } = open;
-  const names = namesOf(open);
+  const others = members?.ok
+    ? members.members.filter(({ id }) => id !== chat.accountId)
+    : [];
+  const names = namesOf(open, personNotes(others));
   const address = `${base}/c/${id}`;
   const { threadId, opened, goTo, linkTo, close } = useAddress(address);
   // Whoever just started a conversation writes at once. Going back to it or reloading doesn't count.
@@ -197,17 +200,12 @@ type AllProps = Pick<
 
 const isProblem = (result: MemberList) => !result.ok;
 
-const noMembers = async (): Promise<MemberList> => ({ ok: true, members: [] });
-
-function useDirectMembers(
-  {
-    workspaceId,
-    accountId,
-    live,
-    onSessionEnded,
-  }: Pick<AllProps, "workspaceId" | "accountId" | "live" | "onSessionEnded">,
-  needed = true,
-) {
+function useDirectMembers({
+  workspaceId,
+  accountId,
+  live,
+  onSessionEnded,
+}: Pick<AllProps, "workspaceId" | "accountId" | "live" | "onSessionEnded">) {
   const members = useMemo(
     () =>
       createMembers(
@@ -218,10 +216,7 @@ function useDirectMembers(
       ),
     [workspaceId, accountId, onSessionEnded],
   );
-  const [people, , reload] = useAnswer<MemberList>(
-    needed ? members.list : noMembers,
-    isProblem,
-  );
+  const [people, , reload] = useAnswer<MemberList>(members.list, isProblem);
   useEffect(
     () =>
       live.subscribe((news) => {
