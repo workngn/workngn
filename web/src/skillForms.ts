@@ -1,7 +1,8 @@
 import { excess, trimSpace } from "./excess";
 import { newId } from "./messages";
 import { skillNameProblem } from "./nameProblem";
-import { unreachable } from "./replies";
+import { type Owner, remembered } from "./remembered";
+import { hasTexts, unreachable } from "./replies";
 import { fileLimit, mostFiles } from "./skillFolder";
 import type { Skill, SkillContent, SkillFile, Skills } from "./skills";
 
@@ -75,17 +76,57 @@ const notAllSaved =
 export function createSkillForms(
   api: Pick<Skills, "create" | "edit">,
   onSaved: () => void,
+  tab?: { owner: Owner; active: () => boolean },
 ) {
   const drafts = new Map<string, SkillDraft>();
   const listeners = new Set<() => void>();
 
+  const kept = tab && remembered.unsent(tab.owner, "skills");
+  if (Array.isArray(kept)) {
+    for (const entry of kept) {
+      if (!Array.isArray(entry)) continue;
+      const [key, draft] = entry;
+      if (
+        typeof key !== "string" ||
+        !hasTexts(draft, ["id", "name"]) ||
+        !Number.isSafeInteger(draft.from) ||
+        !validContent(draft.content) ||
+        !validContent(draft.saved) ||
+        (draft.unconfirmed !== undefined &&
+          draft.unconfirmed !== "different" &&
+          !validContent(draft.unconfirmed))
+      )
+        continue;
+      // A create interrupted by a reload may already have reached the server.
+      const interrupted = draft.busy && key === newSkill;
+      drafts.set(key, {
+        ...draft,
+        busy: false,
+        nameSent: interrupted || draft.nameSent,
+        unconfirmed: interrupted ? "different" : draft.unconfirmed,
+        problem: typeof draft.problem === "string" ? draft.problem : undefined,
+      });
+    }
+  }
+
+  function keep() {
+    if (tab?.active())
+      remembered.saveUnsent(
+        tab.owner,
+        drafts.size ? [...drafts] : undefined,
+        "skills",
+      );
+  }
+
   function put(key: string, draft: SkillDraft | undefined) {
     if (draft) drafts.set(key, draft);
     else drafts.delete(key);
+    keep();
     for (const listener of listeners) listener();
   }
 
   return {
+    keep,
     /** Nothing if the person typed nothing. Always the same object until something changes. */
     read: (key: string) => drafts.get(key),
     subscribe(listener: () => void) {
@@ -200,6 +241,14 @@ export function createSkillForms(
       return { skill, complete };
     },
   };
+}
+
+function validContent(value: SkillContent) {
+  return (
+    hasTexts(value, ["description", "instructions"]) &&
+    Array.isArray(value.files) &&
+    value.files.every((file) => hasTexts(file, ["path", "text"]))
+  );
 }
 
 const same = (a: SkillContent, b: SkillContent) =>

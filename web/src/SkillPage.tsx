@@ -249,6 +249,13 @@ function SkillView(props: ViewProps) {
           <Link to={`${page}/edit`}>Go on editing</Link>
         </Note>
       )}
+      {history?.ok && !history.agents.length && !skill.archived && !old && (
+        <Note>
+          No active agent has this skill yet.{" "}
+          <Link to={`${base}/agents`}>Choose an agent you own</Link>, then
+          select {skill.name} under “Give a skill” and choose “Read it”.
+        </Note>
+      )}
       {!answer && <Loading />}
       {answer && !answer.ok && (
         <CantShow

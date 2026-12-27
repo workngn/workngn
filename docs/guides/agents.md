@@ -159,6 +159,11 @@ If a run is stopped or cut off, the runner may not know what it cost. Then it co
 
 ## Give it skills
 
+Use a skill for a task several agents repeat, such as adding tables.
+Put a rule for every run of one agent in its instructions.
+Put rules for everyone working on one project in its `CLAUDE.md` or `AGENTS.md`.
+Keep each rule in one place so you only have to change it once.
+
 A skill is a text that says how your team does something, such as "how we write database changes". You find them under "Skills" in the menu. On the agent's page, choose one under "Give a skill" and then "Read it". You read all of it before the agent gets it. If somebody changes the skill later, the agent keeps the old version until you have read the new one and said yes. Everyone in the workspace can read a skill, so don't write passwords or anything private.
 
 With ten or more skills, type part of a name or of the sentence about when to use it in "Find a skill". You can sort by name or by what changed last. Choose "Show archived skills" to see matches there too. Go back to return to the same row.
