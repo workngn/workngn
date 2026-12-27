@@ -8,6 +8,10 @@ order: 5
 
 Press ? to see the shortcuts in a window. "Keyboard shortcuts" in your account's menu opens it too.
 
+On a phone, if you open "Jump to" from the menu, press Back once to close "Jump to" and again to close the menu. Forward leaves closed windows and pictures closed.
+
+When you save a skill as a bookmark, its title tells you whether you were editing it, reading a particular version or comparing two versions.
+
 | Keys                                     | What they do                                                                                   |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | G, then I                                | Go to the inbox                                                                                |
