@@ -173,6 +173,7 @@ test("Bo asks Claude in the channel, and its answer comes into the thread", asyn
       .locator("> li");
     await expect(found).toHaveCount(1);
     await expect(found).toContainText("Claude replied in a thread in #general");
+    expect(await found.ariaSnapshot()).toMatch(/\bAgent\b/);
     await expect(found).not.toContainText(/You|Bo/);
   }
   await ana.page
