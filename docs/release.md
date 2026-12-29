@@ -69,7 +69,7 @@ git fetch https://github.com/workngn/workngn.git tag v0.1.0 && git worktree add 
 git worktree remove bin/version && go test ./internal/backup
 ```
 
-It's about 240 KB. The file `0.1.0-rc.1.tar` was only there to begin with, so delete it when `0.1.0.tar` comes. All others stay for good, and nobody makes them again.
+The first backup is about 240 KB. Keep each version's file as it is. For a new version, use its tag and file name in the commands above. Never replace an earlier backup.
 
 If the test fails after a change of the database, the change usually has to be repaired. Only if it removes something on purpose, it goes into `changedOnPurpose` in `internal/backup/released_test.go`, with the reason.
 

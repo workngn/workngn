@@ -20,7 +20,7 @@ import (
 )
 
 func TestNightArchive(t *testing.T) {
-	data, err := os.ReadFile("testdata/released/0.1.0-rc.1.tar")
+	data, err := os.ReadFile("testdata/released/0.1.0.tar")
 	if err != nil {
 		t.Fatal(err)
 	}
